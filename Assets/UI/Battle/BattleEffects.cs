@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 
@@ -19,7 +20,63 @@ namespace ProjectLC.Battle
         [SerializeField] DrawCard[] drawCards=Array.Empty<DrawCard>();
         [SerializeField] CanvasGroup turnBanner;
         [SerializeField] TMP_Text turnNumber;
+        [SerializeField] BattleIllustration[] comboWaves=Array.Empty<BattleIllustration>(),comboSparks=Array.Empty<BattleIllustration>();
+        [SerializeField] UnityEngine.UI.Image comboFlash;
+        [SerializeField] BattleAimArrow comboEnergyLink;
+        [SerializeField,Range(.1f,.6f)] float impactGrowthPerLevel=.3f;
+        [SerializeField,Range(.2f,.6f)] float comboImpactDuration=.36f;
+        [SerializeField,Range(0,1)] float comboVolume=.65f;
+        int counterFollowups;
+        public int ChainLength {get;private set;}
+        bool comboTonePending;
+        public int ComboLevel {get;private set;}
+        public bool IsComboImpact {get;private set;}
+        public void ConfigureComboVfx(BattleIllustration[] waves,BattleIllustration[] sparks,UnityEngine.UI.Image flash,BattleAimArrow link)
+        {comboWaves=waves;comboSparks=sparks;comboFlash=flash;comboEnergyLink=link;HideComboVfx();}
+        void HideComboVfx()
+        {
+            IsComboImpact=false;
+            foreach(var graphic in comboWaves.Concat(comboSparks))if(graphic!=null){graphic.gameObject.SetActive(false);graphic.rectTransform.localScale=Vector3.one;}
+            if(comboFlash!=null)comboFlash.gameObject.SetActive(false);
+            if(comboEnergyLink!=null)comboEnergyLink.gameObject.SetActive(false);
+        }
+        public IEnumerator PlayQueueLink(BattleScreen.QueueView[] queue,BattleForecast.Step step,int destination)
+        {
+            if(!step.Applied||comboEnergyLink==null||destination>=queue.Length)yield break;
+            var target=(RectTransform)queue[destination].Button.transform;
+            Vector3 end=target.TransformPoint(target.rect.center);
+            foreach(int index in step.Sources)
+            {
+                if(index>=queue.Length)continue;
+                var source=(RectTransform)queue[index].Button.transform;Vector3 start=source.TransformPoint(source.rect.center);
+                comboEnergyLink.gameObject.SetActive(true);
+                Color sourceTint=queue[index].Accent.color,targetTint=queue[destination].Accent.color;
+                yield return Tween(.13f,t=>
+                {
+                    if(comboEnergyLink!=null)comboEnergyLink.SetWorldEndpoints(start,Vector3.Lerp(start,end,Ease(t)),Color.Lerp(BattleScreen.Gold,BattleScreen.Paper,Mathf.Sin(t*Mathf.PI)));
+                    queue[index].Accent.color=Color.Lerp(sourceTint,BattleScreen.Paper,Mathf.Sin(t*Mathf.PI));
+                    queue[destination].Accent.color=Color.Lerp(targetTint,BattleScreen.Paper,t);
+                });
+                queue[index].Accent.color=sourceTint;queue[destination].Accent.color=targetTint;
+                comboEnergyLink.gameObject.SetActive(false);
+            }
+        }
+        AudioSource comboAudio;
+        AudioClip comboTone;
         public bool IsTurnStartPlaying {get;private set;}
+        public void BeginChain(){ChainLength=0;ComboLevel=0;comboTonePending=false;counterFollowups=0;}
+        void SetChainLength(int length){ChainLength=length;ComboLevel=length>1?Mathf.Clamp(length-1,1,5):0;}
+        void PlayComboTone()
+        {
+            if(comboAudio==null){comboAudio=GetComponent<AudioSource>();if(comboAudio==null)comboAudio=gameObject.AddComponent<AudioSource>();comboAudio.playOnAwake=false;comboAudio.spatialBlend=0;}
+            if(comboTone==null)
+            {
+                const int rate=22050;var samples=new float[rate/4];
+                for(int i=0;i<samples.Length;i++){float time=(float)i/rate;float note=time<.08f?523.25f:time<.16f?659.25f:783.99f;float local=time<.16f?time%.08f:time-.16f;float length=time<.16f?.08f:.09f;float envelope=Mathf.Min(Mathf.Clamp01(local/.005f),Mathf.Clamp01((length-local)/.025f));samples[i]=Mathf.Sin(local*note*Mathf.PI*2)*envelope*.16f;}
+                comboTone=AudioClip.Create("CardCombo",samples.Length,1,rate,false);comboTone.SetData(samples,0);
+            }
+            int tier=Mathf.Max(1,ComboLevel);comboAudio.pitch=1+(tier-1)*.12f;comboAudio.PlayOneShot(comboTone,comboVolume*(.65f+tier*.1f));
+        }
         [SerializeField] BattleIllustration projectile, impact;
         [SerializeField] TMP_Text floatingValue;
         [SerializeField] CanvasGroup floatingGroup;
@@ -77,18 +134,21 @@ namespace ProjectLC.Battle
             IsTurnStartPlaying=false;if(turnBanner!=null){turnBanner.alpha=0;turnBanner.gameObject.SetActive(false);}
             foreach(var card in drawCards)if(card?.Root!=null){card.Group.alpha=0;card.Root.gameObject.SetActive(false);}
         }
-        public IEnumerator Play(BattleAction[] actions, BattleScreen.UnitView[] heroes, BattleScreen.UnitView[] enemies, BattleState state, TMP_Text hint)
+        public IEnumerator Play(BattleAction[] actions, BattleScreen.UnitView[] heroes, BattleScreen.UnitView[] enemies, BattleState state, TMP_Text hint, BattleForecast.Step chain=null, int counterChain=0)
         {
+            SetChainLength(chain!=null&&chain.Applied?chain.ChainLength:Mathf.Max(0,counterChain));
+            comboTonePending=ChainLength>1||actions.Any(action=>action.BonusDamage>0||action.PassiveName!=null);
             foreach(var action in actions)
             {
+                if(action.Effect==BattleEffect.Counter&&counterChain>0)
+                {SetChainLength(counterChain+(++counterFollowups));comboTonePending=true;}
                 var targets=action.EnemyTarget?enemies:heroes;
                 if(action.TargetIndex<0||action.TargetIndex>=targets.Length) continue;
                 var target=targets[action.TargetIndex];
                 if(target.Illustration==null) continue;
                 var actors=action.EnemyActor?enemies:heroes;
                 var actor=action.ActorIndex>=0&&action.ActorIndex<actors.Length?actors[action.ActorIndex]:null;
-                string actorName=actor!=null?actor.Name.text:target.Name.text;
-                hint.text=actorName+" · "+action.Name;
+                hint.text="";
                 yield return Act(action,actor,target,(action.EnemyTarget?state.Enemies:state.Heroes)[action.TargetIndex].MaxHealth);
             }
             Cancel();
@@ -106,6 +166,9 @@ namespace ProjectLC.Battle
             Color tint=action.Effect==BattleEffect.Poison?BattleScreen.Hex("92D6A5")
                 :action.Effect==BattleEffect.Shield||action.Effect==BattleEffect.Energy?BattleScreen.Gold
                 :action.EnemyActor?BattleScreen.Hex("EF9878"):actor!=null?actor.Illustration.color:BattleScreen.Gold;
+            bool combo=!action.EnemyActor&&action.ActorIndex>=0&&(ChainLength>1||action.BonusDamage>0||action.PassiveName!=null);
+            int tier=combo?Mathf.Max(1,ComboLevel):0;
+            if(combo)tint=Color.Lerp(BattleScreen.Gold,BattleScreen.Paper,(tier-1)*.3f);
             bool melee=action.Effect==BattleEffect.Slash||action.Effect==BattleEffect.Counter;
             if(source!=null)
             {
@@ -115,35 +178,60 @@ namespace ProjectLC.Battle
             {
                 Vector3 displacement=targetPoint-startPoint;displacement.x-=Mathf.Sign(displacement.x)*100*source.lossyScale.y;
                 Vector3 local=source.parent.InverseTransformVector(displacement);
-                yield return Tween(.23f,t=> { if(source!=null) source.localPosition=sourceHome+local*Ease(t); });
+                yield return Tween(combo?.23f-tier*.025f:.23f,t=> { if(source!=null) source.localPosition=sourceHome+local*Ease(t); });
             }
             else if(action.Effect!=BattleEffect.Poison)
             {
                 projectile.Kind=action.Effect==BattleEffect.Arrow?BattleIllustration.IllustrationKind.Arrow:BattleIllustration.IllustrationKind.Orb;
                 projectile.color=tint;projectile.gameObject.SetActive(true);
-                projectile.rectTransform.sizeDelta=action.Effect==BattleEffect.Arrow?new Vector2(70,38):new Vector2(92,92);
+                projectile.rectTransform.sizeDelta=(action.Effect==BattleEffect.Arrow?new Vector2(70,38):new Vector2(92,92))*(combo?1+tier*.2f:1);
                 projectile.rectTransform.rotation=Quaternion.Euler(0,0,Mathf.Atan2(targetPoint.y-startPoint.y,targetPoint.x-startPoint.x)*Mathf.Rad2Deg);
-                yield return Tween(.3f,t=> { if(projectile!=null) projectile.rectTransform.position=Vector3.Lerp(startPoint,targetPoint,Ease(t))+Vector3.up*(Mathf.Sin(t*Mathf.PI)*32); });
+                yield return Tween(combo?.3f-tier*.035f:.3f,t=> { if(projectile!=null) projectile.rectTransform.position=Vector3.Lerp(startPoint,targetPoint,Ease(t))+Vector3.up*(Mathf.Sin(t*Mathf.PI)*32); });
                 projectile.gameObject.SetActive(false);
             }
             impact.Kind=melee?BattleIllustration.IllustrationKind.Slash:action.Effect==BattleEffect.Shield?BattleIllustration.IllustrationKind.Shield:BattleIllustration.IllustrationKind.Burst;
             impact.color=tint;impact.rectTransform.position=targetPoint;impact.rectTransform.localRotation=Quaternion.identity;
-            impact.rectTransform.sizeDelta=new Vector2(140,140);impact.gameObject.SetActive(true);
-            string value=action.Damage>0?"−"+action.Damage:action.Shield>0?"보호막 +"+action.Shield:action.Absorbed>0?"방어":action.Status??"";
-            if(action.Damage>0&&action.Status!=null) value+="\n<size=22>"+action.Status+"</size>";
+            impact.rectTransform.sizeDelta=Vector2.one*140*(combo?1+tier*impactGrowthPerLevel:1);impact.gameObject.SetActive(true);
+            string value=action.Damage>0?"−"+action.Damage:action.Shield>0?"+"+action.Shield:"";
             floatingValue.text=value;floatingValue.color=tint;floatingValue.rectTransform.position=targetPoint+Vector3.up*95;
-            floatingValue.gameObject.SetActive(true);floatingGroup.alpha=1;
+            floatingValue.gameObject.SetActive(value.Length>0);floatingGroup.alpha=1;
             target.Health.text=$"{action.HealthAfter}<size=16> / {maximum}</size>";
             float oldFill=target.HealthFill.anchorMax.x;float endFill=(float)action.HealthAfter/maximum;
-            target.Status.text=action.BlockAfter>0?"보호막 "+action.BlockAfter:action.Status??"";
-            yield return Tween(.24f,t=>
+            target.Status.text=action.BlockAfter>0?"보호막 "+action.BlockAfter:"";
+            IsComboImpact=combo;
+            if(combo)
             {
-                if(victim!=null) victim.localPosition=targetHome+(action.Damage>0?Vector3.right*Mathf.Sin(t*Mathf.PI*6)*(1-t)*10:Vector3.zero);
+                if(comboTonePending){PlayComboTone();comboTonePending=false;}
+                for(int i=0;i<comboWaves.Length;i++)comboWaves[i].gameObject.SetActive(i<tier);
+                for(int i=0;i<comboSparks.Length;i++)comboSparks[i].gameObject.SetActive(i<tier*4);
+                if(comboFlash!=null)comboFlash.gameObject.SetActive(true);
+            }
+            yield return Tween(combo?comboImpactDuration:.24f,t=>
+            {
+                if(combo)
+                {
+                    for(int i=0;i<comboWaves.Length&&i<tier;i++)
+                    {
+                        float progress=Mathf.Clamp01((t-i*.12f)/(1-i*.12f));var wave=comboWaves[i];
+                        wave.rectTransform.position=targetPoint;wave.rectTransform.sizeDelta=Vector2.one*Mathf.Lerp(65,190+tier*65,progress);
+                        wave.color=new Color(tint.r,tint.g,tint.b,(1-progress)*.8f);
+                    }
+                    for(int i=0;i<comboSparks.Length&&i<tier*4;i++)
+                    {
+                        float angle=i*Mathf.PI*2/(tier*4)+.3f;var spark=comboSparks[i];
+                        spark.rectTransform.position=targetPoint+new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0)*Mathf.Lerp(28,75+tier*30,Ease(t))*victim.lossyScale.y;
+                        spark.rectTransform.localScale=Vector3.one*(1-t)*(.6f+tier*.3f);
+                        spark.color=new Color(tint.r,tint.g,tint.b,1-t);
+                    }
+                    if(comboFlash!=null)comboFlash.color=new Color(BattleScreen.Gold.r,BattleScreen.Gold.g,BattleScreen.Gold.b,(1-t)*(1-t)*Mathf.Min(.13f,tier*.035f));
+                }
+                if(victim!=null) victim.localPosition=targetHome+(action.Damage>0?Vector3.right*Mathf.Sin(t*Mathf.PI*(combo?8:6))*(1-t)*(combo?10+tier*4:10):Vector3.zero);
                 if(target.Illustration!=null) target.Illustration.color=Color.Lerp(targetColor,Color.white,Mathf.Sin(t*Mathf.PI)*.8f);
                 if(target.HealthFill!=null) { target.HealthFill.anchorMax=new Vector2(Mathf.Lerp(oldFill,endFill,Ease(t)),1);target.HealthFill.offsetMax=Vector2.zero; }
                 if(impact!=null) { impact.rectTransform.localScale=Vector3.one*Mathf.Lerp(.7f,1.4f,t);impact.color=new Color(tint.r,tint.g,tint.b,1-t); }
                 if(floatingValue!=null) floatingValue.rectTransform.position=targetPoint+Vector3.up*(95+35*t);
             });
+            HideComboVfx();
             if(victim!=null) victim.localPosition=targetHome;if(target.Illustration!=null) target.Illustration.color=targetColor;
             if(action.HealthAfter==0) target.Group.alpha=.35f;
             if(melee&&source!=null)
@@ -166,7 +254,7 @@ namespace ProjectLC.Battle
         }
         public void Cancel()
         {
-            HideTurnStart();
+            HideTurnStart();HideComboVfx();
             foreach(var item in positions) if(item.Key!=null) item.Key.localPosition=item.Value;positions.Clear();
             foreach(var item in colors) if(item.Key!=null) item.Key.color=item.Value;colors.Clear();
             if(projectile!=null) projectile.gameObject.SetActive(false);
@@ -174,6 +262,7 @@ namespace ProjectLC.Battle
             if(floatingValue!=null) floatingValue.gameObject.SetActive(false);
         }
         void OnDisable()=>Cancel();
+        void OnDestroy(){if(comboTone!=null)Destroy(comboTone);}
     }
 }
 

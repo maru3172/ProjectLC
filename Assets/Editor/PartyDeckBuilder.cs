@@ -16,6 +16,7 @@ namespace ProjectLC.Editor
             var panel=Box("Window",window,Panel,80,64,1760,952);panel.raycastTarget=true;
             b.DeckTitle=Label("Title",panel.transform,"카엘의 덱",32,Text,32,20,550,52,true);
             b.DeckInfo=Label("CharacterInfo",panel.transform,"검사 · 탱커 · 체력 42",18,Muted,32,78,620,34);
+            b.DeckPassive=Label("PassiveInfo",panel.transform,"",14,Gold,680,76,1048,44);
             b.AssignCharacter=Button("AssignCharacter",panel.transform,"파티 편성",18,Gold,1240,30,190,48,Card);
             b.CloseDeck=Button("CloseDeck",panel.transform,"닫기 ×",18,Text,1460,30,268,48,Card);
             Box("HeaderLine",panel.transform,Border,32,128,1696,1);

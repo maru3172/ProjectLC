@@ -60,7 +60,7 @@ namespace ProjectLC.Editor
                 asset.name="BattleKoreanSDF";asset.atlasTextures[0].name="BattleKoreanAtlas";asset.material.name="BattleKoreanMaterial";
                 AssetDatabase.CreateAsset(asset,FontPath);AssetDatabase.AddObjectToAsset(asset.material,asset);AssetDatabase.AddObjectToAsset(asset.atlasTextures[0],asset);
             }
-            string[] paths={"Assets/UI/Battle/BattleScreen.cs","Assets/Scripts/Battle/BattleState.cs","Assets/UI/Battle/BattleEffects.cs","Assets/Editor/BattleScreenBuilder.cs","Assets/Scripts/Battle/BattleSetup.cs","Assets/UI/Preparation/PartySetupScreen.cs","Assets/Editor/PartySetupBuilder.cs","Assets/UI/Preparation/PartyDeckEditor.cs","Assets/Editor/PartyDeckBuilder.cs"};
+            string[] paths={"Assets/UI/Battle/BattleScreen.cs","Assets/Scripts/Battle/BattleState.cs","Assets/Scripts/Battle/BattleForecast.cs","Assets/Scripts/Battle/BattlePassives.cs","Assets/UI/Battle/BattleEffects.cs","Assets/Editor/BattleScreenBuilder.cs","Assets/Scripts/Battle/BattleSetup.cs","Assets/UI/Preparation/PartySetupScreen.cs","Assets/Editor/PartySetupBuilder.cs","Assets/UI/Preparation/PartyDeckEditor.cs","Assets/Editor/PartyDeckBuilder.cs"};
             string characters=new string((string.Concat(paths.Where(File.Exists).Select(File.ReadAllText))+"…−").Where(c=>!char.IsControl(c)).Distinct().ToArray());
             asset.TryAddCharacters(characters,out string missing);EditorUtility.SetDirty(asset);
             foreach(var texture in asset.atlasTextures)EditorUtility.SetDirty(texture);
@@ -95,7 +95,7 @@ namespace ProjectLC.Editor
             for(int i=0;i<3;i++)b.Heroes[i]=Unit("Player"+BattleState.HeroNames[i],field,74+i*240,70,BattleState.HeroNames[i],BattleScreen.HeroColors[i],(BattleIllustration.IllustrationKind)(i+1),false);
             for(int i=0;i<3;i++)b.Enemies[i]=Unit("EnemySlot"+(i+1),field,1130+i*290,70,i==0?"안개 늑대":"숲의 파수꾼",BattleScreen.Hex(i==0?"9EB4B0":"849E93"),i==0?BattleIllustration.IllustrationKind.Wolf:BattleIllustration.IllustrationKind.Sentinel,true);
             b.Enemies[2].Button.gameObject.SetActive(false);
-            b.Hint=Label("TargetHint",field,"",20,Gold,300,430,1224,42,false,TextAlignmentOptions.Center);
+            b.Hint=Label("TargetHint",field,"",20,Gold,240,50,1344,42,false,TextAlignmentOptions.Center);
         }
         static BattleScreen.UnitView Unit(string name,Transform parent,float x,float y,string title,Color accent,BattleIllustration.IllustrationKind kind,bool enemy)
         {
@@ -139,32 +139,42 @@ namespace ProjectLC.Editor
             var accent=Box("CardAccent",face.transform,BattleScreen.HeroColors[0],0,0,306,3);
             Box("CostTile",face.transform,BattleScreen.Hex("314448"),18,20,44,44);
             var cost=Label("Cost",face.transform,"1",27,Text,18,18,44,44,true,TextAlignmentOptions.Center);
-            var type=Label("CardType",face.transform,"공격",14,Muted,80,18,200,26);
+            var type=Label("CardType",face.transform,"연계 공격",14,Gold,14,94,278,26,false,TextAlignmentOptions.Center);
             var title=Label("CardName",face.transform,"가르는 검",23,Text,80,46,212,44,true);
-            var icon=Art("CardIcon",face.transform,BattleIllustration.IllustrationKind.Sword,BattleScreen.HeroColors[0],120,100,66,70);
-            var description=Label("CardDescription",face.transform,"피해 8\n표식 대상에게 추가 피해 6",18,Text,20,184,266,70,false,TextAlignmentOptions.Center);
+            var icon=Art("CardIcon",face.transform,BattleIllustration.IllustrationKind.Sword,BattleScreen.HeroColors[0],20,176,32,38);
+            var description=Label("CardDescription",face.transform,"피해 8\n표식 대상에게 추가 피해 6",16,Text,62,173,224,48,false,TextAlignmentOptions.Center);
+            Box("ComboStrip",face.transform,BattleScreen.Hex("17282D"),10,122,286,44);
+            var combo=Label("ComboPreview",face.transform,"",16,Gold,14,123,278,42,true,TextAlignmentOptions.Center);
             var exchange=Button("ExchangeButton",root,"교환 · 1",16,Muted,0,274,306,36,BattleScreen.Hex("18292E"));
             Remove(face.transform,"CardShortcut");
-            return new BattleScreen.CardView{Root=root.gameObject,Play=button,Exchange=exchange,Name=title,Cost=cost,Type=type,Description=description,Accent=accent,Outline=outline,Icon=icon,Input=input};
+            return new BattleScreen.CardView{Root=root.gameObject,Play=button,Exchange=exchange,Name=title,Cost=cost,Type=type,Description=description,Accent=accent,Outline=outline,Icon=icon,Input=input,Combo=combo};
         }
         static void Queue(RectTransform main,BattleScreen.Bindings b)
         {
-            var zone=Rect("ActionQueue",main,340,674,1240,120);b.QueueDropArea=zone;Layer(zone.gameObject,10,true);
-            b.QueueCount=Label("QueueCaption",zone,"행동 큐   0 / 5",19,Text,440,0,360,30,true,TextAlignmentOptions.Center);
-            var viewport=Box("QueueViewport",zone,BattleScreen.Hex("172A30"),0,34,1240,94);viewport.raycastTarget=true;Get<RectMask2D>(viewport.gameObject);
-            var content=Rect("QueueContent",viewport.transform,0,0,1240,94);b.QueueContent=content;
+            var zone=Rect("ActionQueue",main,340,708,1240,150);b.QueueDropArea=zone;Layer(zone.gameObject,10,true);
+            b.QueueCount=Label("QueueCaption",zone,"행동 큐   0 / 5",18,Gold,0,0,1240,30,true,TextAlignmentOptions.Center);
+            var viewport=Box("QueueViewport",zone,BattleScreen.Hex("172A30"),0,34,1240,114);viewport.raycastTarget=true;Get<RectMask2D>(viewport.gameObject);
+            var content=Rect("QueueContent",viewport.transform,0,0,1240,114);b.QueueContent=content;
             var scroll=Get<ScrollRect>(viewport.gameObject);scroll.viewport=viewport.rectTransform;scroll.content=content;scroll.horizontal=true;scroll.vertical=false;scroll.movementType=ScrollRect.MovementType.Clamped;scroll.scrollSensitivity=40;b.QueueScroll=scroll;
             b.QueueCards=new BattleScreen.QueueView[BattlePlan.MaxQueuedCards];
             for(int i=0;i<b.QueueCards.Length;i++)
             {
-                var button=Button("QueuedCard"+(i+1),content,"",16,Text,i*248,0,232,90,BattleScreen.Hex("294249"));
+                var button=Button("QueuedCard"+(i+1),content,"",16,Text,i*248,0,232,110,BattleScreen.Hex("294249"));
+                button.transition=Selectable.Transition.None;
                 var redundant=button.transform.Find("Label");if(redundant!=null)Undo.DestroyObjectImmediate(redundant.gameObject);
-                var cost=Label("QueueCost",button.transform,"1",30,Gold,12,10,36,46,true);
-                var name=Label("QueueCardName",button.transform,"가르는 검",20,Text,56,10,168,40,true);
-                var target=Label("QueueTarget",button.transform,"→ 안개 늑대",17,Muted,12,54,212,30);
+                var cost=Label("QueueCost",button.transform,"01",20,Gold,8,4,44,36,true);
+                var name=Label("QueueCardName",button.transform,"가르는 검",19,Text,56,6,168,32,true);
+                var target=Label("QueueTarget",button.transform,"→ 안개 늑대",16,Muted,12,37,212,24);
                 var accent=Box("QueueAccent",button.transform,Gold,0,0,232,3);
+                Box("ComboDivider",button.transform,Border,12,64,208,1);
+                var combo=Label("QueueCombo",button.transform,"",21,Gold,126,67,94,38,true,TextAlignmentOptions.Right);
+                var rail=Box("ChainRail",button.transform,Gold,23,84,88,2);rail.enabled=false;
+                var pips=new BattleIllustration[BattlePlan.MaxQueuedCards];
+                for(int pip=0;pip<pips.Length;pip++){pips[pip]=Art("ChainPip"+pip,button.transform,BattleIllustration.IllustrationKind.Star,Gold,14+pip*22,76,18,18);pips[pip].gameObject.SetActive(false);}
+                var bridge=Box("ChainBridge"+(i+1),content,Gold,i*248+232,47,16,3);bridge.enabled=false;
+                var link=Label("ChainLink"+(i+1),content,"",20,Gold,i*248+232,36,16,32,true,TextAlignmentOptions.Center);
                 var outline=Get<UnityEngine.UI.Outline>(button.gameObject);outline.effectColor=Gold;outline.effectDistance=new Vector2(1,1);outline.enabled=false;
-                b.QueueCards[i]=new BattleScreen.QueueView{Button=button,Name=name,Cost=cost,Target=target,Accent=accent,Outline=outline,Group=Get<CanvasGroup>(button.gameObject),Input=Get<BattleCardInput>(button.gameObject)};
+                b.QueueCards[i]=new BattleScreen.QueueView{Button=button,Name=name,Cost=cost,Target=target,Accent=accent,Outline=outline,Group=Get<CanvasGroup>(button.gameObject),Input=Get<BattleCardInput>(button.gameObject),Combo=combo,Link=link,ChainPips=pips,ChainRail=rail,LinkGlow=bridge};
                 button.gameObject.SetActive(false);
             }
             for(int i=BattlePlan.MaxQueuedCards;i<BattleState.HandSize*3;i++)Remove(content,"QueuedCard"+(i+1));
@@ -178,6 +188,13 @@ namespace ProjectLC.Editor
             foreach(var rect in new[]{travel.rectTransform,hit.rectTransform})rect.pivot=new Vector2(.5f,.5f);
             var number=Label("FloatingCombatValue",layer,"",36,Text,0,0,340,120,true,TextAlignmentOptions.Center);number.rectTransform.pivot=new Vector2(.5f,.5f);
             b.Effects.Configure(travel,hit,number,Get<CanvasGroup>(number.gameObject));
+            Remove(layer,"ComboBanner");
+            var waves=new BattleIllustration[5];var sparks=new BattleIllustration[20];
+            for(int i=0;i<waves.Length;i++){waves[i]=Art("ComboWave"+i,layer,BattleIllustration.IllustrationKind.Ring,Gold,0,0,200,200);waves[i].rectTransform.pivot=new Vector2(.5f,.5f);waves[i].gameObject.SetActive(false);}
+            for(int i=0;i<sparks.Length;i++){sparks[i]=Art("ComboSpark"+i,layer,BattleIllustration.IllustrationKind.Star,Gold,0,0,22,22);sparks[i].rectTransform.pivot=new Vector2(.5f,.5f);sparks[i].gameObject.SetActive(false);}
+            var flash=Box("ComboFlash",layer,new Color(Gold.r,Gold.g,Gold.b,0),48,180,1824,510);flash.gameObject.SetActive(false);flash.transform.SetAsFirstSibling();
+            var linkRect=Rect("ComboEnergyLink",layer,0,0,1920,1080);var energyLink=Get<BattleAimArrow>(linkRect.gameObject);energyLink.raycastTarget=false;energyLink.gameObject.SetActive(false);
+            b.Effects.ConfigureComboVfx(waves,sparks,flash,energyLink);
             var draw=new BattleEffects.DrawCard[3*BattleState.HandSize];
             for(int i=0;i<draw.Length;i++)
             {

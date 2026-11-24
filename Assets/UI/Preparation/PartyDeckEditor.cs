@@ -40,6 +40,7 @@ namespace ProjectLC.Preparation
             view.DeckTitle.text=character.Name+"의 덱";view.DeckCount.text=$"{deck.Count} / {BattleState.DeckSize}";
             view.DeckCount.color=deck.Count==BattleState.DeckSize?BattleScreen.Gold:BattleScreen.Hex("EF9878");
             view.DeckInfo.text=character.Job+" · "+character.RoleName+" · 체력 "+character.Health;
+            if(view.DeckPassive!=null)view.DeckPassive.text="패시브 · "+character.Passive.Name+"  /  "+character.Passive.Description;
             view.AssignCharacter.GetComponentInChildren<TMPro.TMP_Text>().text=draft.Party.Contains(editingCharacter)?"편성 중":"파티 편성";
             view.AssignCharacter.interactable=!draft.Party.Contains(editingCharacter)&&!IsCardDragging;
             view.CommonAccent.color=commonCategory?BattleScreen.Gold:BattleScreen.Hex("354446");

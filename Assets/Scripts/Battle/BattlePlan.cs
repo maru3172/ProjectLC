@@ -69,6 +69,14 @@ namespace ProjectLC.Battle
         }
         public bool CanExchange(string id) => state.Phase == BattlePhase.Player && !Contains(id) && state.Energy >= 1
             && CalculateEnergy(state.Energy - 1) >= 0 && state.ExchangeOptions(id).Length > 0;
+        // An earlier queued attack can defeat the reserved target. Continue on the next living enemy.
+        public static int ResolveTarget(BattleState state,QueuedCard item)
+        {
+            var card=state.ResolveCard(item.CardId);
+            if(card==null||card.Target!=CardTarget.Enemy)return item.Target;
+            if(item.Target>=0&&item.Target<state.Enemies.Length&&state.Enemies[item.Target].IsAlive)return item.Target;
+            return Array.FindIndex(state.Enemies,enemy=>enemy.IsAlive);
+        }
         public void Clear() => cards.Clear();
     }
 }

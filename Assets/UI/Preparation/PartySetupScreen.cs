@@ -15,7 +15,7 @@ namespace ProjectLC.Preparation
         [Serializable] public sealed class PartySlot
         {
             public UnityEngine.UI.Button Select,Left,Right;
-            public TMP_Text Name,Role,Details,DeckCount;
+            public TMP_Text Name,Role,Details,DeckCount,Passive;
             public BattleIllustration Portrait;
             public UnityEngine.UI.Image Accent;
             public UnityEngine.UI.Outline Selection;
@@ -24,7 +24,7 @@ namespace ProjectLC.Preparation
         [Serializable] public sealed class RosterChoice
         {
             public UnityEngine.UI.Button Select;
-            public TMP_Text Name,Role,Details,Status;
+            public TMP_Text Name,Role,Details,Status,Passive,PassiveDescription;
             public GameObject EquippedCheck;
             public PartyCharacterDrag Drag;
             public BattleIllustration Portrait;
@@ -54,7 +54,7 @@ namespace ProjectLC.Preparation
             public GameObject DeckWindow;
             public UnityEngine.UI.Button CloseDeck,AssignCharacter,CommonTab,JobTab;
             public UnityEngine.UI.Image CommonAccent,JobAccent;
-            public TMP_Text DeckInfo,DeckHint;
+            public TMP_Text DeckInfo,DeckHint,DeckPassive;
             public RectTransform CollectionArea,DeckArea,CardPreview;
             public TMP_Text CardPreviewName,CardPreviewCost;
             public BattleIllustration CardPreviewIcon;
@@ -118,6 +118,7 @@ namespace ProjectLC.Preparation
                 var character=BattleSetup.FindCharacter(draft.Party[i]);var slot=view.Slots[i];
                 if(character.Role==BattleRole.Tank)tanks++;else if(character.Role==BattleRole.Buffer)buffers++;else dealers++;
                 slot.Name.text=character.Name;slot.Role.text=character.RoleName;slot.Details.text=character.Job+"  ·  체력 "+character.Health;
+                if(slot.Passive!=null)slot.Passive.text="패시브 · "+character.Passive.Name;
                 int count=draft.DeckFor(character.Id).Count;slot.DeckCount.text=$"덱  {count} / {BattleState.DeckSize}";slot.DeckCount.color=count==BattleState.DeckSize?BattleScreen.Muted:BattleScreen.Hex("EF9878");
                 slot.Accent.color=BattleScreen.Hex(character.Color);slot.Portrait.color=slot.Accent.color;slot.Portrait.Kind=PortraitFor(character);slot.Selection.enabled=i==selectedSlot;slot.Selection.effectColor=BattleScreen.Gold;slot.Drag.Configure(this,character.Id);
                 slot.Left.interactable=i>0;slot.Right.interactable=i<view.Slots.Length-1;
@@ -126,6 +127,8 @@ namespace ProjectLC.Preparation
             for(int i=0;i<view.Roster.Length;i++)
             {
                 var character=BattleSetup.Characters[i];var choice=view.Roster[i];choice.Name.text=character.Name;choice.Role.text=character.RoleName;choice.Details.text=character.Job+" · "+character.Health;
+                if(choice.Passive!=null)choice.Passive.text=character.Passive.Name;
+                if(choice.PassiveDescription!=null)choice.PassiveDescription.text=character.Passive.Description;
                 choice.Portrait.Kind=PortraitFor(character);choice.Portrait.color=BattleScreen.Hex(character.Color);choice.Accent.color=choice.Portrait.color;
                 int assigned=Array.IndexOf(draft.Party.ToArray(),character.Id);
                 choice.Status.text=assigned>=0?(assigned+1)+"번 편성 중":"";choice.Status.color=BattleScreen.Gold;choice.EquippedCheck.SetActive(assigned>=0);choice.Drag.Configure(this,character.Id);

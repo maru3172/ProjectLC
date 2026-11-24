@@ -1,0 +1,62 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ProjectLC.Battle
+{
+    // One relay belongs to the queue. Character passives and status effects only affect real card values.
+    public sealed class BattleForecast
+    {
+        public sealed class Step
+        {
+            public bool Applied;
+            public int Damage, BaseDamage, HealthDamage, BonusDamage, Kills, Shield, Power, Counter, Target;
+            public string Combo = "", Warning = "", Passive = "";
+            public readonly List<int> Sources = new List<int>();
+            public readonly List<int> Consumers = new List<int>();
+            public int ChainLength {get; internal set;}
+            public bool IsLinked => Applied;
+        }
+        public Step[] Steps {get;}
+        public int ChainLength => Steps.Count(step=>step.Applied);
+        public int ComboCount => ChainLength;
+        public int HealthDamage => Steps.Sum(step=>step.HealthDamage);
+        public int BonusDamage => Steps.Sum(step=>step.BonusDamage);
+        public int Kills => Steps.Sum(step=>step.Kills);
+
+        public BattleForecast(BattleState state,IEnumerable<QueuedCard> queue)
+        {
+            var cards=queue.ToArray();Steps=cards.Select(_=>new Step()).ToArray();
+            var copy=state.CopyForPreview();
+            int previous=-1,chainLength=0;
+            for(int i=0;i<cards.Length;i++)
+            {
+                var step=Steps[i];var item=cards[i];var card=copy.ResolveCard(item.CardId);
+                if(card==null){step.Warning="카드 없음";continue;}
+                step.Target=BattlePlan.ResolveTarget(copy,item);
+                if(!copy.Play(item.CardId,step.Target))
+                {
+                    step.Warning=copy.Phase!=BattlePhase.Player?"전투 종료 후 미실행":"실행 불가 · 대상 확인";
+                    continue;
+                }
+                step.Applied=true;step.ChainLength=++chainLength;
+                if(previous>=0){step.Sources.Add(previous);Steps[previous].Consumers.Add(i);}
+                previous=i;
+                var labels=new List<string>();var passives=new List<string>();
+                foreach(var action in copy.DrainActions())
+                {
+                    if(action.PassiveName!=null&&!passives.Contains(action.PassiveName))passives.Add(action.PassiveName);
+                    step.Shield=Math.Max(step.Shield,action.Shield);
+                    step.Power=Math.Max(step.Power,action.AppliedPower);
+                    step.Counter=Math.Max(step.Counter,action.AppliedCounter);
+                    step.BaseDamage+=action.AttackDamage-action.BonusDamage;
+                    step.Damage+=action.AttackDamage;step.BonusDamage+=action.BonusDamage;
+                    if(action.EnemyTarget){step.HealthDamage+=action.Damage;if(action.HealthAfter==0)step.Kills++;}
+                    foreach(var label in (action.Combo??"").Split(new[]{" + "},StringSplitOptions.RemoveEmptyEntries))
+                        if(!labels.Contains(label))labels.Add(label);
+                }
+                step.Passive=string.Join(" · ",passives);step.Combo=string.Join(" + ",labels);
+            }
+        }
+    }
+}

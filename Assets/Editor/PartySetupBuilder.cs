@@ -83,8 +83,9 @@ namespace ProjectLC.Editor
             var role=Label("Role",select.transform,"탱커",17,Gold,116,58,152,30);
             var details=Label("CharacterDetails",select.transform,"검사 · 체력 42",14,Muted,116,96,152,30);
             var count=Label("CharacterDeckCount",select.transform,"덱 10 / 10",17,Muted,116,130,152,30);
+            var passive=Label("PassiveName",select.transform,"",12,Gold,14,174,170,28);
             var left=Button("MoveLeft",select.transform,"←",20,Text,188,172,36,32,Panel);var right=Button("MoveRight",select.transform,"→",20,Text,232,172,36,32,Panel);
-            return new PartySetupScreen.PartySlot{Select=select,Left=left,Right=right,Name=name,Role=role,Details=details,DeckCount=count,Portrait=portrait,Accent=accent,Selection=selection,Drag=Get<PartyCharacterDrag>(select.gameObject)};
+            return new PartySetupScreen.PartySlot{Select=select,Left=left,Right=right,Name=name,Role=role,Details=details,DeckCount=count,Passive=passive,Portrait=portrait,Accent=accent,Selection=selection,Drag=Get<PartyCharacterDrag>(select.gameObject)};
         }
         static PartySetupScreen.EnemyView Enemy(Transform parent,int index)
         {
@@ -102,13 +103,15 @@ namespace ProjectLC.Editor
         {
             var select=Button("RosterCharacter"+(index+1),parent,"",20,Text,index*304,0,280,428,Panel);Remove(select.transform,"Label");
             var accent=Box("CharacterAccent",select.transform,Gold,0,0,280,2);
-            var portrait=Art("Portrait",select.transform,BattleIllustration.IllustrationKind.Knight,Gold,66,76,148,222);
+            var portrait=Art("Portrait",select.transform,BattleIllustration.IllustrationKind.Knight,Gold,86,68,108,160);
             var name=Label("CharacterName",select.transform,"카엘",27,Text,22,16,236,44,true);
-            var role=Label("CharacterRole",select.transform,"탱커",19,Gold,22,310,236,34);
-            var details=Label("CharacterDetails",select.transform,"검사 · 42",17,Muted,22,348,236,32);
+            var role=Label("CharacterRole",select.transform,"탱커",18,Gold,22,230,236,28);
+            var details=Label("CharacterDetails",select.transform,"검사 · 42",16,Muted,22,260,236,24);
+            var passive=Label("PassiveName",select.transform,"",20,Gold,22,288,236,30,true);
+            var passiveDescription=Label("PassiveDescription",select.transform,"",13,Muted,22,322,236,64);
             var check=Art("EquippedCheck",select.transform,BattleIllustration.IllustrationKind.Check,Gold,22,396,16,16);
             var status=Label("RosterStatus",select.transform,"",16,Gold,48,388,210,32);
-            return new PartySetupScreen.RosterChoice{Select=select,Name=name,Role=role,Details=details,Status=status,Portrait=portrait,Accent=accent,EquippedCheck=check.gameObject,Drag=Get<PartyCharacterDrag>(select.gameObject)};
+            return new PartySetupScreen.RosterChoice{Select=select,Name=name,Role=role,Details=details,Status=status,Passive=passive,PassiveDescription=passiveDescription,Portrait=portrait,Accent=accent,EquippedCheck=check.gameObject,Drag=Get<PartyCharacterDrag>(select.gameObject)};
         }
         static void DragPreview(Transform parent,PartySetupScreen.Bindings b)
         {

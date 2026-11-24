@@ -14,9 +14,10 @@ namespace ProjectLC.Battle
         public BattleRole Role { get; }
         public int Archetype { get; }
         public int Health { get; }
+        public BattlePassiveDefinition Passive { get; }
         public string RoleName=>Role==BattleRole.Tank?"탱커":Role==BattleRole.Buffer?"버퍼":"딜러";
-        public BattleCharacter(string id,string name,string job,BattleRole role,int archetype,int health,string color)
-        {Id=id;Name=name;Job=job;Role=role;Archetype=archetype;Health=health;Color=color;}
+        public BattleCharacter(string id,string name,string job,BattleRole role,int archetype,int health,string color,BattlePassive passive)
+        {Id=id;Name=name;Job=job;Role=role;Archetype=archetype;Health=health;Color=color;Passive=BattlePassives.Get(passive);}
     }
     public sealed class BattleLoadout
     {
@@ -79,12 +80,12 @@ namespace ProjectLC.Battle
         public const string PreparationScene="PartySetup",BattleScene="SampleScene";
         public static readonly BattleCharacter[] Characters=
         {
-            new BattleCharacter("kael","카엘","검사",BattleRole.Tank,0,42,"DAA07B"),
-            new BattleCharacter("lin","린","추적자",BattleRole.Dealer,1,32,"8CC5AA"),
-            new BattleCharacter("sera","세라","마도사",BattleRole.Buffer,2,30,"B7A4DD"),
-            new BattleCharacter("bram","브람","수호기사",BattleRole.Tank,0,48,"8AB4C4"),
-            new BattleCharacter("noa","노아","신관",BattleRole.Buffer,2,34,"E1C682"),
-            new BattleCharacter("iris","이리스","사수",BattleRole.Dealer,1,30,"DB9DAE")
+            new BattleCharacter("kael","카엘","검사",BattleRole.Tank,0,42,"DAA07B",BattlePassive.Vanguard),
+            new BattleCharacter("lin","린","추적자",BattleRole.Dealer,1,32,"8CC5AA",BattlePassive.Trail),
+            new BattleCharacter("sera","세라","마도사",BattleRole.Buffer,2,30,"B7A4DD",BattlePassive.Resonance),
+            new BattleCharacter("bram","브람","수호기사",BattleRole.Tank,0,48,"8AB4C4",BattlePassive.Retaliation),
+            new BattleCharacter("noa","노아","신관",BattleRole.Buffer,2,34,"E1C682",BattlePassive.Blessing),
+            new BattleCharacter("iris","이리스","사수",BattleRole.Dealer,1,30,"DB9DAE",BattlePassive.Precision)
         };
         static BattleLoadout selected;
         public static BattleLoadout Selected=>selected?.Clone()??new BattleLoadout();

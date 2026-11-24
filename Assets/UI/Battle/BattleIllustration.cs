@@ -8,7 +8,7 @@ namespace ProjectLC.Battle
     [AddComponentMenu("ProjectLC/Battle/Battle Illustration")]
     public sealed class BattleIllustration : MaskableGraphic
     {
-        public enum IllustrationKind { Forest, Knight, Ranger, Mage, Wolf, Sentinel, Wraith, Sword, Bow, Star, Shield, Slash, Burst, Orb, Arrow, Check }
+        public enum IllustrationKind { Forest, Knight, Ranger, Mage, Wolf, Sentinel, Wraith, Sword, Bow, Star, Shield, Slash, Burst, Orb, Arrow, Check, Ring }
         [SerializeField] IllustrationKind kind;
         public IllustrationKind Kind { get => kind; set { kind = value; SetVerticesDirty(); } }
         VertexHelper mesh;
@@ -17,6 +17,10 @@ namespace ProjectLC.Battle
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear(); mesh = vh; bounds = rectTransform.rect;
+            if (kind == IllustrationKind.Ring)
+            {
+                for(int i=0;i<40;i++){float a=i*Mathf.PI/20,b=(i+1)*Mathf.PI/20;Line(.5f+Mathf.Cos(a)*.46f,.5f+Mathf.Sin(a)*.46f,.5f+Mathf.Cos(b)*.46f,.5f+Mathf.Sin(b)*.46f,.012f,color);}return;
+            }
             if (kind == IllustrationKind.Check) { Line(.12f,.5f,.38f,.22f,.12f,color);Line(.38f,.22f,.91f,.84f,.12f,color);return; }
             if (kind == IllustrationKind.Arrow) { Line(.08f,.5f,.88f,.5f,.045f,color);Poly(color,.75f,.28f,.98f,.5f,.75f,.72f);return; }
             if (kind == IllustrationKind.Slash)

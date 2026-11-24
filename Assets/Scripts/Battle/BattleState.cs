@@ -11,9 +11,11 @@ namespace ProjectLC.Battle
     public sealed class BattleAction
     {
         public bool EnemyActor, EnemyTarget;
-        public int ActorIndex, TargetIndex, Damage, Absorbed, Shield, HealthAfter, BlockAfter;
+        public int ActorIndex, TargetIndex, Damage, Absorbed, Shield, HealthAfter, BlockAfter, AttackDamage, BonusDamage;
         public BattleEffect Effect;
-        public string Name, Status;
+        public string Name, Status, Combo, PassiveName, PassiveText;
+        public bool AppliedMark, UsedMark;
+        public int AppliedPower, AppliedCounter;
     }
     public sealed class BattleUnit
     {
@@ -21,6 +23,8 @@ namespace ProjectLC.Battle
         public string Role;
         public string CharacterId,CombatRole,ColorHex;
         public int Archetype;
+        public BattlePassive Passive;
+        public bool PassiveUsed;
         public int Health, MaxHealth, Block, Counter, Power, Attack, Target, Vulnerable, Poison;
         public bool Marked, AttacksAll;
         public bool IsAlive => Health > 0;
@@ -106,7 +110,7 @@ namespace ProjectLC.Battle
             for(int hero=0;hero<3;hero++)
             {
                 var character=BattleSetup.FindCharacter(loadout.Party[hero]);
-                Heroes[hero]=new BattleUnit{Name=character.Name,Role=character.Job,CharacterId=character.Id,CombatRole=character.RoleName,ColorHex=character.Color,Archetype=character.Archetype,Health=character.Health,MaxHealth=character.Health};
+                Heroes[hero]=new BattleUnit{Name=character.Name,Role=character.Job,CharacterId=character.Id,CombatRole=character.RoleName,ColorHex=character.Color,Archetype=character.Archetype,Passive=character.Passive.Id,Health=character.Health,MaxHealth=character.Health};
                 var copies=new Dictionary<string,int>();
                 foreach(var id in loadout.DeckFor(character.Id))
                 {
@@ -117,6 +121,25 @@ namespace ProjectLC.Battle
             }
             Spawn();Deal();Say("경계의 숲에 진입했습니다.");
         }
+        // Replay previews on an isolated copy so costs, defeat and target validity use the real rules.
+        BattleState(BattleState source)
+        {
+            random = new Random(0);
+            Heroes = source.Heroes.Select(CloneUnit).ToArray();
+            Enemies = source.Enemies.Select(CloneUnit).ToArray();
+            Turn = source.Turn; Wave = source.Wave; Energy = source.Energy; Phase = source.Phase;
+            foreach (var pair in source.ownedCards) ownedCards.Add(pair.Key, pair.Value);
+            for (int i = 0; i < Heroes.Length; i++) { decks[i].AddRange(source.decks[i]); Hands[i].AddRange(source.Hands[i]); }
+            used.UnionWith(source.used); Log.AddRange(source.Log);
+        }
+        static BattleUnit CloneUnit(BattleUnit unit) => new BattleUnit {
+            Name=unit.Name, Role=unit.Role, CharacterId=unit.CharacterId, CombatRole=unit.CombatRole, ColorHex=unit.ColorHex,
+            Archetype=unit.Archetype, Health=unit.Health, MaxHealth=unit.MaxHealth, Block=unit.Block, Counter=unit.Counter,
+            Power=unit.Power, Attack=unit.Attack, Target=unit.Target, Vulnerable=unit.Vulnerable, Poison=unit.Poison,
+            Marked=unit.Marked, AttacksAll=unit.AttacksAll, Passive=unit.Passive, PassiveUsed=unit.PassiveUsed
+        };
+        internal BattleState CopyForPreview() => new BattleState(this);
+        public static bool UsesMark(BattleCard card) => card.DefinitionId == "slash" || card.DefinitionId == "cleave" || card.DefinitionId == "shot";
         static BattleCard Card(string id, string name, int hero, int cost, string type, CardTarget target, string text,
             int damage = 0, int block = 0, int power = 0, int energy = 0, int vulnerable = 0, int poison = 0, int counter = 0, bool mark = false)
             => new BattleCard { Id = id, DefinitionId = id, Archetype = hero, Name = name, Hero = hero, Cost = cost, Type = type, Target = target, Description = text,
@@ -151,7 +174,7 @@ namespace ProjectLC.Battle
             used.Clear();
             for (int hero = 0; hero < 3; hero++)
             {
-                Hands[hero].Clear();
+                Hands[hero].Clear(); Heroes[hero].PassiveUsed=false;
                 if (!Heroes[hero].IsAlive) continue;
                 var pool = decks[hero].Select(c => c.Id).ToArray();
                 for (int i = pool.Length - 1; i > 0; i--) { int j = random.Next(i + 1); var swap = pool[i]; pool[i] = pool[j]; pool[j] = swap; }
@@ -191,29 +214,64 @@ namespace ProjectLC.Battle
             else targets = (c.Target == CardTarget.AllEnemies ? Enemies : Heroes).Where(u => u.IsAlive).ToArray();
             actions.Clear();
             Energy -= c.Cost; Hands[c.Hero].Remove(id); used.Add(id);
+            var actor=Heroes[c.Hero]; var passive=BattlePassives.Get(actor.Passive);
+            bool vanguardTriggered=false;
             foreach (var t in targets)
             {
-                int healthBefore = t.Health, blockBefore = t.Block;
-                if (c.Damage > 0)
+                int healthBefore=t.Health,blockBefore=t.Block;
+                int attackDamage=0,bonusDamage=0,block=c.Block,power=c.Power,counter=c.Counter;
+                bool usedMark=false,appliedMark=c.Mark;
+                string passiveName=null,passiveText=null;
+                var combo=new List<string>();
+                if(c.Damage>0)
                 {
-                    int damage = c.Damage + Heroes[c.Hero].Power;
-                    if (t.Marked && (c.DefinitionId == "slash" || c.DefinitionId == "cleave" || c.DefinitionId == "shot")) damage += c.DefinitionId == "shot" ? 7 : 6;
-                    if (t.Vulnerable > 0) damage = damage * 3 / 2;
-                    Hit(t, damage);
+                    bool prepared=t.Marked||t.Vulnerable>0;
+                    int damage=c.Damage+actor.Power;
+                    if(actor.Power>0)combo.Add("강화");
+                    if(t.Marked&&UsesMark(c)){damage+=c.DefinitionId=="shot"?7:6;combo.Add("표식");usedMark=true;}
+                    if(actor.Passive==BattlePassive.Precision&&t.Marked)
+                    {
+                        damage+=passive.Amount;usedMark=true;
+                        if(!combo.Contains("표식"))combo.Add("표식");
+                        combo.Add(passive.Name);passiveName=passive.Name;passiveText="표식 피해 +"+passive.Amount;
+                    }
+                    if(t.Vulnerable>0){damage=damage*3/2;combo.Add("취약");}
+                    attackDamage=damage;bonusDamage=damage-c.Damage;Hit(t,damage);
+                    if(actor.Passive==BattlePassive.Vanguard&&prepared)vanguardTriggered=true;
                 }
-                t.Marked |= c.Mark; t.Vulnerable += c.Vulnerable; t.Poison += c.Poison;
-                t.Block += c.Block; t.Counter += c.Counter;
-                t.Power += c.Power;
-                bool enemyTarget = c.Target == CardTarget.Enemy || c.Target == CardTarget.AllEnemies;
+                t.Marked|=c.Mark;t.Vulnerable+=c.Vulnerable;t.Poison+=c.Poison;
+                if(actor.Passive==BattlePassive.Trail&&!actor.PassiveUsed&&c.Damage>0&&c.Target==CardTarget.Enemy&&t.IsAlive&&!t.Marked)
+                {
+                    t.Marked=true;appliedMark=true;actor.PassiveUsed=true;
+                    passiveName=passive.Name;passiveText="표식 부여 · 이번 턴 사용 완료";
+                }
+                if(actor.Passive==BattlePassive.Resonance&&power>0)
+                {block+=passive.Amount;passiveName=passive.Name;passiveText="보호막 +"+passive.Amount;}
+                if(actor.Passive==BattlePassive.Blessing&&power>0)
+                {power+=passive.Amount;passiveName=passive.Name;passiveText="강화량 +"+passive.Amount;}
+                if(actor.Passive==BattlePassive.Retaliation&&block>0)
+                {counter+=passive.Amount;passiveName=passive.Name;passiveText="반격 +"+passive.Amount;}
+                t.Block+=block;t.Counter+=counter;t.Power+=power;
+                bool enemyTarget=c.Target==CardTarget.Enemy||c.Target==CardTarget.AllEnemies;
                 actions.Add(new BattleAction {
-                    ActorIndex = c.Hero, TargetIndex = Array.IndexOf(enemyTarget ? Enemies : Heroes, t), EnemyTarget = enemyTarget,
-                    Damage = Math.Max(0, healthBefore - t.Health), Absorbed = Math.Max(0, blockBefore - t.Block + c.Block),
-                    Shield = c.Block, HealthAfter = t.Health, BlockAfter = t.Block,
-                    Effect = c.Block > 0 ? BattleEffect.Shield : c.Power > 0 || c.Counter > 0 ? BattleEffect.Buff : c.Energy > 0 ? BattleEffect.Energy
-                        : (c.IsCommon?Heroes[c.Hero].Archetype:c.Archetype) == 0 ? BattleEffect.Slash : (c.IsCommon?Heroes[c.Hero].Archetype:c.Archetype) == 1 ? BattleEffect.Arrow : BattleEffect.Magic,
-                    Name = c.Name, Status = c.Power > 0 ? "공격 강화 +" + c.Power : c.Counter > 0 ? "반격 " + c.Counter : c.Mark ? "표식" : c.Vulnerable > 0 ? "취약 " + c.Vulnerable : c.Poison > 0 ? "독 " + c.Poison : c.Energy > 0 ? "행동력 +" + c.Energy : null
+                    ActorIndex=c.Hero,TargetIndex=Array.IndexOf(enemyTarget?Enemies:Heroes,t),EnemyTarget=enemyTarget,
+                    Damage=Math.Max(0,healthBefore-t.Health),Absorbed=Math.Max(0,blockBefore-t.Block+block),
+                    Shield=block,HealthAfter=t.Health,BlockAfter=t.Block,AttackDamage=attackDamage,BonusDamage=bonusDamage,
+                    Combo=string.Join(" + ",combo),AppliedMark=appliedMark,UsedMark=usedMark,AppliedPower=power,AppliedCounter=counter,
+                    PassiveName=passiveName,PassiveText=passiveText,
+                    Effect=c.Block>0?BattleEffect.Shield:power>0||counter>0?BattleEffect.Buff:c.Energy>0?BattleEffect.Energy
+                        :(c.IsCommon?actor.Archetype:c.Archetype)==0?BattleEffect.Slash:(c.IsCommon?actor.Archetype:c.Archetype)==1?BattleEffect.Arrow:BattleEffect.Magic,
+                    Name=c.Name,Status=power>0?"공격 강화 +"+power:counter>0?"반격 "+counter:appliedMark?"표식":c.Vulnerable>0?"취약 "+c.Vulnerable:c.Poison>0?"독 "+c.Poison:c.Energy>0?"행동력 +"+c.Energy:null
                 });
             }
+            if(vanguardTriggered)
+            {
+                actor.Block+=passive.Amount;
+                actions.Add(new BattleAction{ActorIndex=c.Hero,TargetIndex=c.Hero,Shield=passive.Amount,
+                    HealthAfter=actor.Health,BlockAfter=actor.Block,Effect=BattleEffect.Shield,
+                    Name=passive.Name,PassiveName=passive.Name,PassiveText="자신 보호막 +"+passive.Amount});
+            }
+            foreach(var name in actions.Where(a=>a.PassiveName!=null).Select(a=>a.PassiveName).Distinct())Say(actor.Name+" · 패시브 · "+name);
             if(c.Damage>0)Heroes[c.Hero].Power=0;
             Energy = Math.Min(9, Energy + c.Energy);
             Say($"{Heroes[c.Hero].Name} · {c.Name}"); Check(); return true;

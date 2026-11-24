@@ -25,23 +25,26 @@ namespace ProjectLC.Battle
             screen = owner; card = root; cardId = id; queueIndex = index;
             group = root.GetComponent<CanvasGroup>();
         }
-        public void SetPose(Vector2 position, float rotation)
+        public void SetPose(Vector2 position, float rotation,bool immediate=false)
         {
-            if(poseInitialized&&(home-position).sqrMagnitude<.01f&&Mathf.Abs(angle-rotation)<.01f)return;
+            if(!immediate&&poseInitialized&&(home-position).sqrMagnitude<.01f&&Mathf.Abs(angle-rotation)<.01f)return;
             home=position;angle=rotation;
             if(dragging||card==null)return;
-            if(poseInitialized&&screen!=null&&screen.HandVisible)MoveTo(home,angle,1);
+            if(immediate&&motion!=null){StopCoroutine(motion);motion=null;}
+            if(!immediate&&poseInitialized&&screen!=null&&screen.HandVisible)MoveTo(home,angle,1);
             else {card.anchoredPosition=home;card.localRotation=Quaternion.Euler(0,0,angle);card.localScale=Vector3.one;}
             poseInitialized=true;
         }
         public void OnPointerEnter(PointerEventData e)
         {
             if (screen == null || screen.IsPresenting || transitioning || dragging || card == null) return;
+            if(queueIndex>=0){if(screen.Plan!=null&&queueIndex<screen.Plan.Cards.Count)screen.HoverQueue(queueIndex);return;}
             sibling = card.GetSiblingIndex(); card.SetAsLastSibling(); MoveTo(home + Vector2.up * (queueIndex < 0 ? 42 : 8), 0, queueIndex < 0 ? 1.06f : 1);
         }
         public void OnPointerExit(PointerEventData e)
         {
             if (dragging || transitioning || card == null) return;
+            if(queueIndex>=0){if(screen!=null)screen.HoverQueue(-1);return;}
             MoveTo(home, angle, 1); card.SetSiblingIndex(sibling);
         }
         public void OnBeginDrag(PointerEventData e)
