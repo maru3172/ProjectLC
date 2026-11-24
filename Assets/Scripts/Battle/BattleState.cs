@@ -1,0 +1,287 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ProjectLC.Battle
+{
+    public enum BattlePhase { Player, Enemy, Reward, Victory, Defeat }
+    public enum CardTarget { Enemy, Ally, Self, AllEnemies, AllAllies }
+
+    public enum BattleEffect { Slash, Arrow, Magic, Shield, Buff, Poison, Counter, Energy }
+    public sealed class BattleAction
+    {
+        public bool EnemyActor, EnemyTarget;
+        public int ActorIndex, TargetIndex, Damage, Absorbed, Shield, HealthAfter, BlockAfter;
+        public BattleEffect Effect;
+        public string Name, Status;
+    }
+    public sealed class BattleUnit
+    {
+        public string Name;
+        public string Role;
+        public string CharacterId,CombatRole,ColorHex;
+        public int Archetype;
+        public int Health, MaxHealth, Block, Counter, Power, Attack, Target, Vulnerable, Poison;
+        public bool Marked, AttacksAll;
+        public bool IsAlive => Health > 0;
+    }
+
+    public sealed class BattleCard
+    {
+        public string Id, DefinitionId, Name, Type, Description;
+        public int Archetype;
+        public bool IsCommon=>Archetype<0;
+        public BattleCard ForOwner(int owner,string instanceId){var card=(BattleCard)MemberwiseClone();card.Hero=owner;card.Id=instanceId;return card;}
+        public int Hero, Cost, Damage, Block, Power, Energy, Vulnerable, Poison, Counter;
+        public bool Mark;
+        public CardTarget Target;
+    }
+
+    // Battle rules, independent of rendering and Unity object lifetime.
+    public sealed class BattleState
+    {
+        public const int DeckSize = 10;
+        public const int HandSize = 3;
+        public static readonly string[] HeroNames = { "카엘", "린", "세라" };
+        public static readonly string[] WaveNames = { "경계의 숲", "무너진 성문", "별을 삼킨 자" };
+        public static readonly BattleCard[] Cards =
+        {
+            Card("brace", "방어 준비", -1, 1, "수호", CardTarget.Self, "자신에게 보호막 6", block: 6),
+            Card("assist", "방호 지원", -1, 1, "수호", CardTarget.Ally, "아군 하나에게 보호막 5", block: 5),
+            Card("encourage", "전술 지시", -1, 1, "강화", CardTarget.Ally, "아군의 다음 공격 피해 +2", power: 2),
+            Card("concentrate", "집중", -1, 0, "자원", CardTarget.Self, "행동력 1 획득", energy: 1),
+            Card("slash", "가르는 검", 0, 1, "공격", CardTarget.Enemy, "피해 8\n표식 대상에게 추가 피해 6", damage: 8),
+            Card("break", "갑옷 부수기", 0, 2, "약화", CardTarget.Enemy, "피해 6 · 취약 2\n받는 공격 피해 50% 증가", damage: 6, vulnerable: 2),
+            Card("guard", "수호의 맹세", 0, 1, "수호", CardTarget.Ally, "아군 하나에게\n방어도 12 부여", block: 12),
+            Card("cleave", "폭풍 베기", 0, 3, "광역", CardTarget.AllEnemies, "모든 적에게 피해 10\n표식 대상에게 추가 피해 6", damage: 10),
+            Card("counter", "반격 태세", 0, 2, "반격", CardTarget.Self, "자신 방어도 10\n피격 후 생존 시 반격 8", block: 10, counter: 8),
+            Card("strike", "집중 베기", 0, 2, "공격", CardTarget.Enemy, "피해 14", damage: 14),
+            Card("fortify", "철벽 수비", 0, 2, "수호", CardTarget.Self, "자신에게 방어도 20", block: 20),
+            Card("thrust", "찌르기", 0, 1, "공격", CardTarget.Enemy, "피해 6", damage: 6),
+            Card("recover", "호흡 가다듬기", 0, 0, "수호", CardTarget.Self, "자신에게 보호막 5", block: 5),
+            Card("rally", "전열 정비", 0, 2, "수호", CardTarget.AllAllies, "모든 아군 방어도 7", block: 7),
+            Card("mark", "사냥의 표식", 1, 1, "준비", CardTarget.Enemy, "피해 3 · 표식 부여\n검과 관통 사격 강화", damage: 3, mark: true),
+            Card("shot", "관통 사격", 1, 2, "공격", CardTarget.Enemy, "피해 11\n표식 대상에게 추가 피해 7", damage: 11),
+            Card("poison", "맹독 화살", 1, 1, "지속", CardTarget.Enemy, "피해 3 · 독 5\n적 턴 시작 시 지속 피해", damage: 3, poison: 5),
+            Card("volley", "화살비", 1, 2, "광역", CardTarget.AllEnemies, "모든 적에게\n피해 6", damage: 6),
+            Card("evade", "연막 지원", 1, 1, "수호", CardTarget.AllAllies, "모든 아군에게\n방어도 5 부여", block: 5),
+            Card("snipe", "정밀 사격", 1, 3, "공격", CardTarget.Enemy, "피해 18", damage: 18),
+            Card("venom", "독 안개", 1, 2, "지속", CardTarget.AllEnemies, "모든 적에게 독 3", poison: 3),
+            Card("quickshot", "연속 사격", 1, 1, "공격", CardTarget.Enemy, "피해 7", damage: 7),
+            Card("cover", "엄폐", 1, 1, "수호", CardTarget.Self, "자신에게 방어도 10", block: 10),
+            Card("weakpoint", "약점 포착", 1, 1, "약화", CardTarget.Enemy, "피해 2 · 취약 1", damage: 2, vulnerable: 1),
+            Card("spark", "별의 축복", 2, 1, "강화", CardTarget.Ally, "아군의 다음 공격 피해 +3", power: 3),
+            Card("heal", "수호의 빛", 2, 2, "수호", CardTarget.Ally, "아군 하나에게 보호막 14", block: 14),
+            Card("nova", "성운 수호", 2, 3, "수호", CardTarget.AllAllies, "모든 아군에게 보호막 13", block: 13),
+            Card("focus", "마력 순환", 2, 0, "자원", CardTarget.Self, "행동력 2 획득\n최대 행동력 9", energy: 2),
+            Card("barrier", "별빛 장벽", 2, 2, "수호", CardTarget.AllAllies, "모든 아군에게 보호막 9", block: 9),
+            Card("mend", "사기 진작", 2, 1, "강화", CardTarget.AllAllies, "모든 아군의 다음 공격 피해 +1", power: 1),
+            Card("flare", "전의 고양", 2, 2, "강화", CardTarget.AllAllies, "모든 아군의 다음 공격 피해 +2", power: 2),
+            Card("missile", "반격 부여", 2, 1, "강화", CardTarget.Ally, "아군에게 이번 턴 반격 5", counter: 5),
+            Card("renewal", "용기의 물결", 2, 3, "강화", CardTarget.AllAllies, "모든 아군의 다음 공격 피해 +4", power: 4),
+            Card("ward", "마력 보호막", 2, 1, "수호", CardTarget.Ally, "아군 하나에게 보호막 8", block: 8)
+        };
+
+        readonly Random random;
+        readonly Dictionary<string,BattleCard> ownedCards=new Dictionary<string,BattleCard>();
+        readonly List<BattleCard>[] decks={new List<BattleCard>(),new List<BattleCard>(),new List<BattleCard>()};
+        public BattleCard ResolveCard(string id)=>id!=null&&ownedCards.TryGetValue(id,out var card)?card:FindCard(id);
+        readonly List<BattleAction> actions = new List<BattleAction>();
+        public BattleAction[] DrainActions() { var result = actions.ToArray(); actions.Clear(); return result; }
+        readonly HashSet<string> used = new HashSet<string>();
+        public BattleUnit[] Heroes { get; }
+        public BattleUnit[] Enemies { get; private set; }
+        public List<string>[] Hands { get; } = { new List<string>(), new List<string>(), new List<string>() };
+        public List<string> Log { get; } = new List<string>();
+        public int Turn { get; private set; } = 1;
+        public int Wave { get; private set; }
+        public int Energy { get; private set; } = 6;
+        public BattlePhase Phase { get; private set; } = BattlePhase.Player;
+
+        public BattleState(int? seed=null,BattleLoadout loadout=null)
+        {
+            loadout=(loadout??new BattleLoadout()).Clone();
+            if(!loadout.Validate(out var reason))throw new ArgumentException(reason,nameof(loadout));
+            random=seed.HasValue?new Random(seed.Value):new Random();Heroes=new BattleUnit[3];
+            for(int hero=0;hero<3;hero++)
+            {
+                var character=BattleSetup.FindCharacter(loadout.Party[hero]);
+                Heroes[hero]=new BattleUnit{Name=character.Name,Role=character.Job,CharacterId=character.Id,CombatRole=character.RoleName,ColorHex=character.Color,Archetype=character.Archetype,Health=character.Health,MaxHealth=character.Health};
+                var copies=new Dictionary<string,int>();
+                foreach(var id in loadout.DeckFor(character.Id))
+                {
+                    int copy=copies.TryGetValue(id,out int count)?count:0;copies[id]=copy+1;
+                    var definition=FindCard(id);string key=hero==definition.Archetype&&copy==0?id:hero+":"+id+":"+copy;
+                    var card=definition.ForOwner(hero,key);ownedCards.Add(key,card);decks[hero].Add(card);
+                }
+            }
+            Spawn();Deal();Say("경계의 숲에 진입했습니다.");
+        }
+        static BattleCard Card(string id, string name, int hero, int cost, string type, CardTarget target, string text,
+            int damage = 0, int block = 0, int power = 0, int energy = 0, int vulnerable = 0, int poison = 0, int counter = 0, bool mark = false)
+            => new BattleCard { Id = id, DefinitionId = id, Archetype = hero, Name = name, Hero = hero, Cost = cost, Type = type, Target = target, Description = text,
+                Damage = damage, Block = block, Power = power, Energy = energy, Vulnerable = vulnerable, Poison = poison, Counter = counter, Mark = mark };
+        public static BattleCard FindCard(string id)
+        {
+            if(id==null)return null;int colon=id.IndexOf((char)58);
+            if(colon>=0){int end=id.IndexOf((char)58,colon+1);if(end<0)return null;id=id.Substring(colon+1,end-colon-1);}
+            return Array.Find(Cards,c=>c.Id==id);
+        }
+        static BattleUnit Enemy(string name, int hp, int attack, string role) => new BattleUnit { Name = name, Health = hp, MaxHealth = hp, Attack = attack, Role = role };
+
+        public static BattleUnit[] CreateEncounterEnemies(int round)
+        {
+            if(round<0||round>=WaveNames.Length)throw new ArgumentOutOfRangeException(nameof(round));
+            return round==0?new[]{Enemy("안개 늑대",24,7,"wolf"),Enemy("숲의 파수꾼",30,8,"sentinel")}
+                :round==1?new[]{Enemy("그림자 추적자",30,9,"wolf"),Enemy("성문 수호병",42,10,"sentinel"),Enemy("어둠의 사제",25,6,"wraith")}
+                :new[]{Enemy("황혼의 군주",108,14,"boss"),Enemy("공허의 잔향",24,6,"wraith")};
+        }
+        void Spawn(){Enemies=CreateEncounterEnemies(Wave);Plan();}
+        void Plan()
+        {
+            for (int i = 0; i < Enemies.Length; i++)
+            {
+                var e = Enemies[i]; e.Target = (Turn + i + Wave) % 3;
+                for (int j = 0; j < 3 && !Heroes[e.Target].IsAlive; j++) e.Target = (e.Target + 1) % 3;
+                e.AttacksAll = e.Role == "boss" && Turn % 3 == 0;
+            }
+        }
+        void Deal()
+        {
+            used.Clear();
+            for (int hero = 0; hero < 3; hero++)
+            {
+                Hands[hero].Clear();
+                if (!Heroes[hero].IsAlive) continue;
+                var pool = decks[hero].Select(c => c.Id).ToArray();
+                for (int i = pool.Length - 1; i > 0; i--) { int j = random.Next(i + 1); var swap = pool[i]; pool[i] = pool[j]; pool[j] = swap; }
+                Hands[hero].AddRange(pool.Take(HandSize));
+            }
+        }
+        public bool CanPlay(string id)
+        {
+            var c = ResolveCard(id);
+            return c != null && c.Hero>=0 && c.Hero<Heroes.Length && Phase == BattlePhase.Player && Heroes[c.Hero].IsAlive && Hands[c.Hero].Contains(id) && Energy >= c.Cost;
+        }
+        public BattleCard[] ExchangeOptions(string id)
+        {
+            var c = ResolveCard(id);
+            return c == null || c.Hero<0 || c.Hero>=Heroes.Length ? Array.Empty<BattleCard>() : decks[c.Hero].Where(x => !Hands[c.Hero].Contains(x.Id) && !used.Contains(x.Id)).ToArray();
+        }
+        public bool Exchange(string id, string replacement)
+        {
+            var c = ResolveCard(id);
+            if (c == null || c.Hero<0 || c.Hero>=Heroes.Length || Phase != BattlePhase.Player || Energy < 1 || !Heroes[c.Hero].IsAlive || !Hands[c.Hero].Contains(id)
+                || !ExchangeOptions(id).Any(x => x.Id == replacement)) return false;
+            Energy--; Hands[c.Hero][Hands[c.Hero].IndexOf(id)] = replacement;
+            Say($"{Heroes[c.Hero].Name} · {c.Name} → {ResolveCard(replacement).Name}"); return true;
+        }
+        public bool Play(string id, int target = 0)
+        {
+            if (!CanPlay(id)) return false;
+            var c = ResolveCard(id);
+            BattleUnit[] targets;
+            if (c.Target == CardTarget.Enemy || c.Target == CardTarget.Ally)
+            {
+                var units = c.Target == CardTarget.Enemy ? Enemies : Heroes;
+                if (target < 0 || target >= units.Length || !units[target].IsAlive) return false;
+                targets = new[] { units[target] };
+            }
+            else if (c.Target == CardTarget.Self) targets = new[] { Heroes[c.Hero] };
+            else targets = (c.Target == CardTarget.AllEnemies ? Enemies : Heroes).Where(u => u.IsAlive).ToArray();
+            actions.Clear();
+            Energy -= c.Cost; Hands[c.Hero].Remove(id); used.Add(id);
+            foreach (var t in targets)
+            {
+                int healthBefore = t.Health, blockBefore = t.Block;
+                if (c.Damage > 0)
+                {
+                    int damage = c.Damage + Heroes[c.Hero].Power;
+                    if (t.Marked && (c.DefinitionId == "slash" || c.DefinitionId == "cleave" || c.DefinitionId == "shot")) damage += c.DefinitionId == "shot" ? 7 : 6;
+                    if (t.Vulnerable > 0) damage = damage * 3 / 2;
+                    Hit(t, damage);
+                }
+                t.Marked |= c.Mark; t.Vulnerable += c.Vulnerable; t.Poison += c.Poison;
+                t.Block += c.Block; t.Counter += c.Counter;
+                t.Power += c.Power;
+                bool enemyTarget = c.Target == CardTarget.Enemy || c.Target == CardTarget.AllEnemies;
+                actions.Add(new BattleAction {
+                    ActorIndex = c.Hero, TargetIndex = Array.IndexOf(enemyTarget ? Enemies : Heroes, t), EnemyTarget = enemyTarget,
+                    Damage = Math.Max(0, healthBefore - t.Health), Absorbed = Math.Max(0, blockBefore - t.Block + c.Block),
+                    Shield = c.Block, HealthAfter = t.Health, BlockAfter = t.Block,
+                    Effect = c.Block > 0 ? BattleEffect.Shield : c.Power > 0 || c.Counter > 0 ? BattleEffect.Buff : c.Energy > 0 ? BattleEffect.Energy
+                        : (c.IsCommon?Heroes[c.Hero].Archetype:c.Archetype) == 0 ? BattleEffect.Slash : (c.IsCommon?Heroes[c.Hero].Archetype:c.Archetype) == 1 ? BattleEffect.Arrow : BattleEffect.Magic,
+                    Name = c.Name, Status = c.Power > 0 ? "공격 강화 +" + c.Power : c.Counter > 0 ? "반격 " + c.Counter : c.Mark ? "표식" : c.Vulnerable > 0 ? "취약 " + c.Vulnerable : c.Poison > 0 ? "독 " + c.Poison : c.Energy > 0 ? "행동력 +" + c.Energy : null
+                });
+            }
+            if(c.Damage>0)Heroes[c.Hero].Power=0;
+            Energy = Math.Min(9, Energy + c.Energy);
+            Say($"{Heroes[c.Hero].Name} · {c.Name}"); Check(); return true;
+        }
+        static void Hit(BattleUnit unit, int damage)
+        {
+            int absorbed = Math.Min(unit.Block, damage); unit.Block -= absorbed;
+            unit.Health = Math.Max(0, unit.Health - damage + absorbed);
+        }
+        void Check()
+        {
+            if (Heroes.All(h => !h.IsAlive)) Phase = BattlePhase.Defeat;
+            else if (Enemies.All(e => !e.IsAlive)) Phase = Wave == 2 ? BattlePhase.Victory : BattlePhase.Reward;
+        }
+        public bool EndTurn()
+        {
+            if (Phase != BattlePhase.Player) return false;
+            actions.Clear(); Phase = BattlePhase.Enemy;
+            foreach (var e in Enemies.Where(e => e.IsAlive && e.Poison > 0))
+            {
+                int before = e.Health; e.Health = Math.Max(0, e.Health - e.Poison); e.Poison--;
+                actions.Add(new BattleAction { ActorIndex = -1, EnemyTarget = true, TargetIndex = Array.IndexOf(Enemies,e),
+                    Damage = before - e.Health, HealthAfter = e.Health, BlockAfter = e.Block, Effect = BattleEffect.Poison, Name = "독" });
+            }
+            Check(); if (Phase != BattlePhase.Enemy) return true;
+            foreach (var e in Enemies.Where(e => e.IsAlive))
+            {
+                var targets = e.AttacksAll ? Heroes.Where(h => h.IsAlive).ToArray()
+                    : new[] { Heroes[e.Target].IsAlive ? Heroes[e.Target] : Heroes.FirstOrDefault(h => h.IsAlive) };
+                foreach (var h in targets)
+                {
+                    if (h == null) continue;
+                    int damage = e.AttacksAll ? (int)Math.Ceiling(e.Attack * .65) : e.Attack;
+                    int before = h.Health, blockBefore = h.Block;
+                    Hit(h, damage); Say($"{e.Name} → {h.Name} · 피해 {before - h.Health}");
+                    actions.Add(new BattleAction { EnemyActor = true, ActorIndex = Array.IndexOf(Enemies,e), TargetIndex = Array.IndexOf(Heroes,h),
+                        Damage = before - h.Health, Absorbed = blockBefore - h.Block, HealthAfter = h.Health, BlockAfter = h.Block,
+                        Effect = e.Role == "wraith" ? BattleEffect.Magic : BattleEffect.Slash, Name = e.AttacksAll ? "전체 공격" : "공격" });
+                    if (h.Counter > 0 && h.IsAlive)
+                    {
+                        int enemyBefore = e.Health; Hit(e, h.Counter);
+                        actions.Add(new BattleAction { ActorIndex = Array.IndexOf(Heroes,h), EnemyTarget = true, TargetIndex = Array.IndexOf(Enemies,e),
+                            Damage = enemyBefore - e.Health, HealthAfter = e.Health, BlockAfter = e.Block, Effect = BattleEffect.Counter, Name = "반격" });
+                    }
+                }
+                e.Vulnerable = Math.Max(0, e.Vulnerable - 1);
+                if (Heroes.All(h => !h.IsAlive)) break;
+            }
+            Check(); if (Phase != BattlePhase.Enemy) return true;
+            foreach (var h in Heroes) { h.Block = 0; h.Counter = 0; }
+            Turn++; Energy = 6; Phase = BattlePhase.Player; Plan(); Deal(); return true;
+        }
+        public bool NextWave()
+        {
+            if (Phase != BattlePhase.Reward) return false;
+            actions.Clear(); Wave++; Turn++; Energy = 6;
+            foreach (var h in Heroes) { h.Block = 0; h.Counter = 0; h.Power = 0; }
+            Phase = BattlePhase.Player; Spawn(); Deal(); Say(WaveNames[Wave] + "에 진입했습니다."); return true;
+        }
+        void Say(string message) { Log.Insert(0, message); if (Log.Count > 35) Log.RemoveAt(35); }
+    }
+}
+
+
+
+
+
+
+
+
+
