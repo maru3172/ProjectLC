@@ -14,6 +14,7 @@ namespace ProjectLC.Battle
         public BattleRole Role { get; }
         public int Archetype { get; }
         public int Health { get; }
+        public int Threat => Role == BattleRole.Tank ? 150 : 100;
         public BattlePassiveDefinition Passive { get; }
         public string RoleName=>Role==BattleRole.Tank?"탱커":Role==BattleRole.Buffer?"버퍼":"딜러";
         public BattleCharacter(string id,string name,string job,BattleRole role,int archetype,int health,string color,BattlePassive passive)

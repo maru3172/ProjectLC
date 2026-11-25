@@ -398,21 +398,16 @@ namespace ProjectLC.Battle
                 slot.Accent.color=card.IsCommon?Gold:Hex(state.Heroes[card.Hero].ColorHex);
                 slot.Icon.color=slot.Accent.color;
                 if(!plan.CanAdd(card.Id))continue;
-                BattleForecast.Step best=null;int bestTarget=0;
+                BattleForecast.Step best=null;
                 int count=card.Target==CardTarget.Enemy?state.Enemies.Length:card.Target==CardTarget.Ally?state.Heroes.Length:1;
                 for(int target=0;target<count;target++)
                 {
                     if(card.Target==CardTarget.Enemy&&!state.Enemies[target].IsAlive||card.Target==CardTarget.Ally&&!state.Heroes[target].IsAlive)continue;
                     var next=new BattleForecast(state,plan.Cards.Concat(new[]{new QueuedCard(card.Id,target)})).Steps.Last();
-                    if(best==null||next.Applied&&!best.Applied||next.Applied==best.Applied&&(next.ChainLength*1000+next.BonusDamage*10+next.HealthDamage>best.ChainLength*1000+best.BonusDamage*10+best.HealthDamage)){best=next;bestTarget=next.Target;}
+                    if(best==null||next.Applied&&!best.Applied||next.Applied==best.Applied&&(next.ChainLength*1000+next.BonusDamage*10+next.HealthDamage>best.ChainLength*1000+best.BonusDamage*10+best.HealthDamage))best=next;
                 }
                 if(best==null||!best.Applied)continue;
                 slot.Combo.text=StrengthPreview(card,best,false);
-                if(card.Target==CardTarget.Enemy||card.Target==CardTarget.Ally)
-                {
-                    var targets=card.Target==CardTarget.Enemy?state.Enemies:state.Heroes;
-                    slot.Combo.text+="\n<size=11>→ "+targets[bestTarget].Name+"</size>";
-                }
                 bool linked=best.Sources.Count>0||IsBoosted(card,best);
                 slot.Combo.color=linked?Gold:Paper;slot.Outline.enabled=linked;slot.Outline.effectColor=Gold;
                 if(linked){slot.Accent.color=Gold;slot.Outline.effectDistance=Vector2.one*(1.5f+Mathf.Min(2f,best.BonusDamage*.12f+Mathf.Max(0,best.Power-card.Power)*.2f));slot.Icon.rectTransform.localScale=Vector3.one*(1+Mathf.Min(3,best.ChainLength)*.06f);}
@@ -453,7 +448,7 @@ namespace ProjectLC.Battle
             if(!enemy){v.Intent.text="";v.Illustration.Kind=unit.Archetype==0?BattleIllustration.IllustrationKind.Knight:unit.Archetype==1?BattleIllustration.IllustrationKind.Ranger:BattleIllustration.IllustrationKind.Mage;v.Illustration.color=Hex(unit.ColorHex);}
             if(enemy)
             {
-                v.Intent.text=unit.IsAlive?unit.AttacksAll?$"전체 공격 {Math.Ceiling(unit.Attack*.65)}":$"공격 {unit.Attack} → {state.Heroes[unit.Target].Name}":"";
+                v.Intent.text=unit.IsAlive?unit.AttacksAll?$"전체 공격 {Math.Ceiling(unit.Attack*.65)}":$"공격 {unit.Attack}":"";
                 v.Illustration.Kind=unit.Role=="wolf"?BattleIllustration.IllustrationKind.Wolf:unit.Role=="wraith"?BattleIllustration.IllustrationKind.Wraith:BattleIllustration.IllustrationKind.Sentinel;
             }
             var c=state.ResolveCard(SelectedCard);bool eligible=(pendingCard!=null||retargeting)&&c!=null&&unit.IsAlive&&(enemy?c.Target==CardTarget.Enemy:c.Target==CardTarget.Ally);

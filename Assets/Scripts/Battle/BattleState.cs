@@ -25,6 +25,7 @@ namespace ProjectLC.Battle
         public int Archetype;
         public BattlePassive Passive;
         public bool PassiveUsed;
+        public int Threat = 100;
         public int Health, MaxHealth, Block, Counter, Power, Attack, Target, Vulnerable, Poison;
         public bool Marked, AttacksAll;
         public bool IsAlive => Health > 0;
@@ -110,7 +111,7 @@ namespace ProjectLC.Battle
             for(int hero=0;hero<3;hero++)
             {
                 var character=BattleSetup.FindCharacter(loadout.Party[hero]);
-                Heroes[hero]=new BattleUnit{Name=character.Name,Role=character.Job,CharacterId=character.Id,CombatRole=character.RoleName,ColorHex=character.Color,Archetype=character.Archetype,Passive=character.Passive.Id,Health=character.Health,MaxHealth=character.Health};
+                Heroes[hero]=new BattleUnit{Name=character.Name,Role=character.Job,CharacterId=character.Id,CombatRole=character.RoleName,ColorHex=character.Color,Archetype=character.Archetype,Passive=character.Passive.Id,Health=character.Health,MaxHealth=character.Health,Threat=character.Threat};
                 var copies=new Dictionary<string,int>();
                 foreach(var id in loadout.DeckFor(character.Id))
                 {
@@ -136,7 +137,7 @@ namespace ProjectLC.Battle
             Name=unit.Name, Role=unit.Role, CharacterId=unit.CharacterId, CombatRole=unit.CombatRole, ColorHex=unit.ColorHex,
             Archetype=unit.Archetype, Health=unit.Health, MaxHealth=unit.MaxHealth, Block=unit.Block, Counter=unit.Counter,
             Power=unit.Power, Attack=unit.Attack, Target=unit.Target, Vulnerable=unit.Vulnerable, Poison=unit.Poison,
-            Marked=unit.Marked, AttacksAll=unit.AttacksAll, Passive=unit.Passive, PassiveUsed=unit.PassiveUsed
+            Marked=unit.Marked, AttacksAll=unit.AttacksAll, Passive=unit.Passive, PassiveUsed=unit.PassiveUsed, Threat=unit.Threat
         };
         internal BattleState CopyForPreview() => new BattleState(this);
         public static bool UsesMark(BattleCard card) => card.DefinitionId == "slash" || card.DefinitionId == "cleave" || card.DefinitionId == "shot";
@@ -164,10 +165,25 @@ namespace ProjectLC.Battle
         {
             for (int i = 0; i < Enemies.Length; i++)
             {
-                var e = Enemies[i]; e.Target = (Turn + i + Wave) % 3;
-                for (int j = 0; j < 3 && !Heroes[e.Target].IsAlive; j++) e.Target = (e.Target + 1) % 3;
+                var e = Enemies[i]; e.Target = ChooseEnemyTarget();
                 e.AttacksAll = e.Role == "boss" && Turn % 3 == 0;
             }
+        }
+        int ChooseEnemyTarget()
+        {
+            // Keep every living hero eligible, weighted by their current threat.
+            double total = 0;
+            foreach (var hero in Heroes) if (hero.IsAlive) total += Math.Max(1, hero.Threat);
+            if (total == 0) return -1;
+            double roll = random.NextDouble() * total;
+            int last = -1;
+            for (int i = 0; i < Heroes.Length; i++)
+            {
+                if (!Heroes[i].IsAlive) continue;
+                last = i; roll -= Math.Max(1, Heroes[i].Threat);
+                if (roll < 0) return i;
+            }
+            return last;
         }
         void Deal()
         {
@@ -299,8 +315,11 @@ namespace ProjectLC.Battle
             Check(); if (Phase != BattlePhase.Enemy) return true;
             foreach (var e in Enemies.Where(e => e.IsAlive))
             {
+                // Honor the announced intent unless its target has fallen earlier this turn.
+                if (!e.AttacksAll && (e.Target < 0 || e.Target >= Heroes.Length || !Heroes[e.Target].IsAlive))
+                    e.Target = ChooseEnemyTarget();
                 var targets = e.AttacksAll ? Heroes.Where(h => h.IsAlive).ToArray()
-                    : new[] { Heroes[e.Target].IsAlive ? Heroes[e.Target] : Heroes.FirstOrDefault(h => h.IsAlive) };
+                    : e.Target >= 0 ? new[] { Heroes[e.Target] } : Array.Empty<BattleUnit>();
                 foreach (var h in targets)
                 {
                     if (h == null) continue;

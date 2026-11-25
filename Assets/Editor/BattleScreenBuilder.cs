@@ -104,7 +104,7 @@ namespace ProjectLC.Editor
             var button=Get<UnityEngine.UI.Button>(hit.gameObject);button.targetGraphic=hit;SetColors(button);var colors=button.colors;colors.disabledColor=Color.white;button.colors=colors;
             var old=hit.GetComponent<UnityEngine.UI.Outline>();if(old!=null)Undo.DestroyObjectImmediate(old);
             var selection=Box("SelectionLine",hit.transform,Gold,15,433,180,2);selection.enabled=false;
-            var intent=Label("IntentLabel",hit.transform,enemy?"공격 7 → 린":"",17,BattleScreen.Hex("D5AD92"),-12,0,234,36,false,TextAlignmentOptions.Center);
+            var intent=Label("IntentLabel",hit.transform,enemy?"공격 7":"",17,BattleScreen.Hex("D5AD92"),-12,0,234,36,false,TextAlignmentOptions.Center);
             var illustration=Art("CharacterIllustration",hit.transform,kind,accent,0,44,200,294);illustration.rectTransform.pivot=new Vector2(.5f,1);illustration.rectTransform.anchoredPosition=new Vector2(105,-44);illustration.rectTransform.localScale=new Vector3(enemy?-1:1,1,1);
             var label=Label("UnitName",hit.transform,title,23,Text,0,341,210,38,true,TextAlignmentOptions.Center);
             var track=Box("HealthTrack",hit.transform,BattleScreen.Hex("293B3D"),15,386,180,4);
