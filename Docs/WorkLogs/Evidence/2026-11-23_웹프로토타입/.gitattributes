@@ -1,0 +1,6 @@
+# Preserve archived source bytes across Windows/macOS/Linux checkouts.
+*.html -text
+*.js -text
+*.cjs -text
+*.css -text
+*.txt -text

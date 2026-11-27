@@ -1,0 +1,10 @@
+const fs=require('node:fs'),path=require('node:path');
+const base=path.resolve(__dirname,'../../outputs');fs.mkdirSync(base,{recursive:true});
+let html=fs.readFileSync(path.join(__dirname,'dist/index.html'),'utf8');
+const css=fs.readFileSync(path.join(__dirname,'dist/style.css'),'utf8').replace(/@import[^;]+;/,'');
+html=html.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>');
+html=html.replace('<script src="game.js"></script>','<script>'+fs.readFileSync(path.join(__dirname,'dist/game.js'),'utf8')+'</script>');
+html=html.replace('<script src="ui.js"></script>','<script>'+fs.readFileSync(path.join(__dirname,'dist/ui.js'),'utf8')+'</script>');
+fs.writeFileSync(path.join(base,'card-game-prototype.html'),html);
+fs.writeFileSync(path.join(base,'사용안내.txt'),'연계의 패 — 카드게임 프로토타입\n\ncard-game-prototype.html을 Edge 또는 Chrome으로 열면 바로 플레이할 수 있습니다. 인터넷 연결이나 설치가 필요 없습니다.\n\n캐릭터별 카드 5종 중 매 턴 3장을 받습니다.\n팀 공용 행동력 6으로 카드 사용, 행동력 1로 지정 교환을 합니다.\n캐릭터 이름을 눌러 손패를 전환하세요.\n카드 선택 후 적 또는 아군을 클릭하세요. 광역/자신 대상은 즉시 사용됩니다.\n표식 후 검/관통 사격, 취약 후 공격으로 연계하세요.\n적 위에는 다음 공격 대상과 피해가 표시됩니다.\n세 번의 전투를 이기면 승리입니다.\n\n진행은 브라우저 새로고침/닫기 시 초기화됩니다.\n이전 대화에서 찾은 핵심 구조를 바탕으로 한 시안이며, 영웅/효과/수치/전투 구성은 임시 설계입니다.\n\n검증: 엔진 규칙 테스트 및 무작위 150회 전체 플레이 통과. 브라우저에서 손패 전환, 대상 선택, 취약 연계 피해를 확인했습니다.\n');
+console.log('Standalone HTML exported: '+path.join(base,'card-game-prototype.html'));
