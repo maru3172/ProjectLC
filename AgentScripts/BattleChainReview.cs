@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -51,7 +52,7 @@ public static class BattleChainReview
     }
     public static object Rules()
     {
-        checks=0;var output=Root+"/after-02";Directory.CreateDirectory(output);
+        checks=0;var output=Root+"/contrast-02";Directory.CreateDirectory(output);
         int[] damage={8,10,12,14,16},shield={12,15,18,21,24},power={3,4,5,6,6},counter={8,10,12,14,16},poison={5,7,8,9,10};
         for(int rank=1;rank<=5;rank++)
         {
@@ -97,7 +98,7 @@ public static class BattleChainReview
 
     public static async Task<object> After()
     {
-        checks=0;var output=Root+"/after-02";Directory.CreateDirectory(output);
+        checks=0;var output=Root+"/contrast-02";Directory.CreateDirectory(output);
         var screen=UnityEngine.Object.FindAnyObjectByType<BattleScreen>();
         Check(screen!=null&&Application.isPlaying,"Run in battle Play Mode.");await Prepare(screen);
         var view=Field<BattleScreen.Bindings>(screen,"view");
@@ -129,7 +130,7 @@ public static class BattleChainReview
         Check(floating.text.Contains("강화 +6"),"The fourth support impact shows the actual enhanced power, not only the passive shield.");
         await Until(()=>view.Effects.ChainLength==5&&view.Effects.IsComboImpact);await Task.Delay(70);
         Check(caption.text.Contains("5연계")&&caption.text.Contains("100%")&&floating.text.Contains("28")&&floating.fontSize>baseFont*1.4f,"Fifth-chain caption and large actual damage are distinct from the baseline.");
-        Check(view.Effects.GetComponentsInChildren<BattleIllustration>().Count(g=>g.name.StartsWith("ComboWave"))==5,"Fifth chain uses all five pooled waves.");
+        Check(view.Effects.GetComponentsInChildren<BattleIllustration>().Count(g=>g.name.StartsWith("ComboWave"))==3,"Fifth chain uses three pooled waves for a clear one/one/two/two/three progression.");
         ScreenCapture.CaptureScreenshot(Path.GetFullPath(output+"/impact-five.png"));await Until(()=>!screen.IsPresenting);
         Check(screen.State.Enemies[0].Health==113&&!caption.gameObject.activeSelf&&Mathf.Abs(floating.fontSize-baseFont)<.1f,"Actual total damage is thirty-seven and temporary caption/font size reset.");
         await Prepare(screen);screen.QueueCard("shot",0);screen.Advance();await Until(()=>!screen.IsPresenting);
@@ -138,5 +139,96 @@ public static class BattleChainReview
         Check(!caption.gameObject.activeSelf&&view.QueueCards.All(c=>!c.Button.transform.Find("ChainLevelLabel").gameObject.activeSelf),"Restart clears old queued chain levels and impact text.");
         File.WriteAllText(output+"/playback.json","{\"assertions\":"+checks+",\"finalEnemyHealth\":113,\"finalShotDamage\":28,\"frameCount\":"+frames+",\"effectGraphics\":"+effectGraphics+"}");
         return new{suite="Chain cards and actual impact feedback",passed=checks,finalShotDamage=28,finalEnemyHealth=113,frames,effectGraphics,output};
+    }
+    public static async Task<object> Stages()
+    {
+        checks=0;var output=Root+"/contrast-02";Directory.CreateDirectory(output);
+        var screen=UnityEngine.Object.FindAnyObjectByType<BattleScreen>();
+        Check(screen!=null&&Application.isPlaying,"Run in battle Play Mode.");
+        screen.Restart();await Until(()=>!screen.IsPresenting);
+        Hand(screen.State,0,"slash","guard","thrust");screen.SelectHero(0);await Task.Delay(450);
+        var view=Field<BattleScreen.Bindings>(screen,"view");
+        Check(view.Cards.Where(c=>c.Root.activeSelf).All(c=>!c.Outline.enabled&&c.Play.GetComponentInChildren<BattleChainFrame>().Level==1),"First-chain hand cards do not receive a duplicate bright outline.");
+        ScreenCapture.CaptureScreenshot(Path.GetFullPath(output+"/hand-one.png"));await Task.Delay(80);
+        await Prepare(screen);screen.QueueCard("shot",0);Canvas.ForceUpdateCanvases();
+        int[] expected={1,1,2,2,3};var opacity=new List<float>();
+        for(int i=0;i<5;i++)
+        {
+            var frame=view.QueueCards[i].Button.GetComponentInChildren<BattleChainFrame>();
+            Check(frame.Level==i+1&&frame.OrbitCount==expected[i]&&!frame.raycastTarget,"Queued stage "+(i+1)+" shows the requested nonblocking orbit count.");
+            opacity.Add(frame.BorderOpacity);
+        }
+        Check(opacity[0]<=.15f&&opacity[4]>=.75f&&opacity.Zip(opacity.Skip(1),(a,b)=>b>a).All(x=>x),"Base border is quiet and all five stages have increasing contrast.");
+        ScreenCapture.CaptureScreenshot(Path.GetFullPath(output+"/all-stages.png"));await Task.Delay(80);
+        await Task.Delay(350);ScreenCapture.CaptureScreenshot(Path.GetFullPath(output+"/all-stages-motion.png"));await Task.Delay(80);
+        var waveCounts=new List<int>();var sparkCounts=new List<int>();
+        var flash=Field<UnityEngine.UI.Image>(view.Effects,"comboFlash");
+        var impact=Field<BattleIllustration>(view.Effects,"impact");
+        screen.Advance();
+        for(int rank=1;rank<=5;rank++)
+        {
+            int current=rank;
+            await Until(()=>view.Effects.ChainLength==current&&impact.gameObject.activeSelf&&view.Effects.GetComponentsInChildren<BattleIllustration>().Any(g=>g.name.StartsWith("ComboWave")));
+            int waves=view.Effects.GetComponentsInChildren<BattleIllustration>().Count(g=>g.name.StartsWith("ComboWave"));
+            int sparks=view.Effects.GetComponentsInChildren<BattleIllustration>().Count(g=>g.name.StartsWith("ComboSpark"));
+            Check(waves==expected[rank-1]&&sparks==(rank-1)*3,"Actual stage "+rank+" uses the requested waves and staged local sparks.");
+            Check(!flash.gameObject.activeSelf,"Stage "+rank+" does not wash the whole scene with a flash.");
+            waveCounts.Add(waves);sparkCounts.Add(sparks);
+            await Task.Delay(45);ScreenCapture.CaptureScreenshot(Path.GetFullPath(output+"/stage-"+rank+"-impact.png"));
+        }
+        await Until(()=>!screen.IsPresenting);
+        Check(screen.State.Enemies[0].Health==113,"Visual contrast changes preserve the verified thirty-seven total damage.");
+        File.WriteAllText(output+"/stages.json","{\"assertions\":"+checks+",\"cardOrbits\":[1,1,2,2,3],\"actualWaves\":["+string.Join(",",waveCounts)+"],\"actualSparks\":["+string.Join(",",sparkCounts)+"],\"borderAlpha\":["+string.Join(",",opacity.Select(x=>x.ToString("R",System.Globalization.CultureInfo.InvariantCulture)))+"],\"finalEnemyHealth\":113}");
+        screen.Restart();await Until(()=>!screen.IsPresenting);
+        return new{suite="Distinct chain contrast and orbit stages",passed=checks,waveCounts,sparkCounts,opacity,output};
+    }
+    public static async Task<object> RetainedQueue()
+    {
+        checks=0;var output=Root+"/contrast-02";Directory.CreateDirectory(output);
+        var state=State();foreach(var enemy in state.Enemies)enemy.Health=1;
+        Hand(state,0,"cleave","guard","recover");Hand(state,1,"quickshot");Hand(state,2,"spark");
+        var cards=new[]{new QueuedCard("cleave",0),new QueuedCard("guard",0),new QueuedCard("recover",0),new QueuedCard("spark",1),new QueuedCard("quickshot",0)};
+        var forecast=new BattleForecast(state,cards);
+        Check(forecast.Steps.Count(s=>s.Applied)==1&&forecast.Steps.All(s=>s.IsLinked),"A lethal preview retains all five visual queue steps while only one really applies.");
+        Check(forecast.Steps.Select(s=>s.ChainLength).SequenceEqual(new[]{1,2,3,4,5}),"Planned chain stages continue through the predicted victory.");
+        Check(forecast.Steps.Skip(1).All(s=>s.RetainedAfterVictory&&s.HealthDamage==0&&s.Damage==0),"Retained stages cannot invent actual damage.");
+        Check(forecast.ChainLength==1&&forecast.HealthDamage==state.Enemies.Length&&forecast.UnusedCardCost==3,"Actual totals and refund only include their intended actions.");
+        Check(forecast.Steps[4].Sources.Contains(3)&&forecast.Steps[3].Consumers.Contains(4)&&forecast.Steps[4].Target==0,"Retained links and the original enemy target survive.");
+        Check(state.Phase==BattlePhase.Player&&state.Energy==6&&state.Enemies.All(e=>e.Health==1),"Retaining the visual plan does not mutate live battle state.");
+        var invalid=State();invalid.Heroes[0].Health=0;Hand(invalid,0,"guard");
+        Check(!new BattleForecast(invalid,new[]{new QueuedCard("guard",0)}).Steps[0].IsLinked,"Ordinary invalid actions are not disguised as retained victory cards.");
+        var final=State();
+        for(int wave=0;wave<2;wave++){foreach(var enemy in final.Enemies)enemy.Health=1;Hand(final,0,"cleave");final.Play("cleave");final.DrainActions();final.NextWave();}
+        foreach(var enemy in final.Enemies)enemy.Health=1;Hand(final,0,"cleave","guard");
+        var last=new BattleForecast(final,new[]{new QueuedCard("cleave",0),new QueuedCard("guard",0)});
+        Check(last.Steps[1].RetainedAfterVictory&&last.Steps[1].ChainLength==2&&last.UnusedCardCost==0,"The final expedition victory retains the visual link without inventing another-encounter refund.");
+        var screen=UnityEngine.Object.FindAnyObjectByType<BattleScreen>();
+        Check(screen!=null&&Application.isPlaying,"Run in battle Play Mode.");screen.Restart();await Until(()=>!screen.IsPresenting);
+        foreach(var enemy in screen.State.Enemies){enemy.Health=1;enemy.Attack=0;}
+        Hand(screen.State,0,"cleave","guard","recover");Hand(screen.State,1,"quickshot");Hand(screen.State,2,"spark");screen.Render();
+        var view=Field<BattleScreen.Bindings>(screen,"view");screen.SelectHero(0);await Task.Delay(400);screen.QueueCard("cleave",0);
+        var hand=view.Cards.First(c=>c.Root.activeSelf&&c.Name.text==BattleState.FindCard("guard").Name);
+        Check(hand.Combo.text.Contains("2연계")&&hand.Play.GetComponentInChildren<BattleChainFrame>().Level==2,"The next hand preview stays visible after the first card predicts victory.");
+        screen.QueueCard("guard",0);screen.QueueCard("recover",0);screen.QueueCard("spark",1);screen.QueueCard("quickshot",0);Canvas.ForceUpdateCanvases();
+        Check(screen.Plan.Cards.Count==5&&view.QueueCount.text.Contains("5연계"),"All five cards remain reserved in the live queue.");
+        for(int i=0;i<5;i++)
+        {
+            var slot=view.QueueCards[i];var label=slot.Button.transform.Find("ChainLevelLabel").GetComponent<TMP_Text>();label.ForceMeshUpdate();slot.Combo.ForceMeshUpdate();
+            Check(slot.Group.alpha==1&&label.gameObject.activeSelf&&slot.Combo.text.Length>0&&!label.isTextOverflowing&&!slot.Combo.isTextOverflowing,"Retained queue card "+(i+1)+" keeps readable rank, value and full visibility.");
+        }
+        var first=view.QueueCards[0].Button.transform.Find("ChainLevelLabel").GetComponent<TMP_Text>();
+        Check(first.text.Contains("연계 시작")&&first.color==BattleScreen.Paper&&view.QueueCards[0].Button.GetComponentInChildren<BattleChainFrame>().OrbitCount==1,"The first card is recognizable by its start label and one subtle orbit.");
+        Check(view.QueueCards[4].Target.text.Contains(screen.State.Enemies[0].Name),"The reserved enemy label remains instead of disappearing after a predicted kill.");
+        ScreenCapture.CaptureScreenshot(Path.GetFullPath(output+"/retained-queue.png"));await Task.Delay(80);
+        screen.Advance();await Until(()=>screen.State.Phase==BattlePhase.Reward);
+        Check(screen.Plan.Cards.Count==5&&screen.State.Energy==3&&screen.State.Hands[0].Contains("guard")&&screen.State.Hands[1].Contains("quickshot"),"During the winning impact the queued visuals remain and skipped cards have not been charged or consumed.");
+        ScreenCapture.CaptureScreenshot(Path.GetFullPath(output+"/retained-winning-impact.png"));
+        await Until(()=>screen.State.Wave==1&&view.Effects.IsTurnStartPlaying);
+        Check(screen.Plan.Cards.Count==0&&screen.State.Energy==9,"Actual victory clears skipped reservations and refunds once up to nine.");
+        await Until(()=>!screen.IsPresenting);await Task.Delay(150);
+        Check(screen.State.Energy==9&&!screen.Plan.Cards.Any(),"The transition cannot preserve old reservations or pay twice.");
+        screen.Restart();await Until(()=>!screen.IsPresenting);
+        File.WriteAllText(output+"/retained-queue.json","{\"assertions\":"+checks+",\"plannedChain\":[1,2,3,4,5],\"actualApplied\":1,\"skippedCost\":3,\"nextWaveEnergy\":9,\"fakeDamage\":0}");
+        return new{suite="Retained victory preview chain and queue",passed=checks,actualApplied=1,plannedChain=new[]{1,2,3,4,5},nextWaveEnergy=9,output};
     }
 }

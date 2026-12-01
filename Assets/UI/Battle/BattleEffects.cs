@@ -192,9 +192,13 @@ namespace ProjectLC.Battle
                 :action.EnemyActor?BattleScreen.Hex("EF9878"):actor!=null?actor.Illustration.color:BattleScreen.Gold;
             bool combo=!action.EnemyActor&&action.ActorIndex>=0&&(ChainLength>1||action.BonusDamage>0||action.PassiveName!=null);
             int tier=combo?Mathf.Max(1,ComboLevel):0;
+            int visualRank=BattleChain.Length(ChainLength);
+            bool chainVfx=!action.EnemyActor&&action.ActorIndex>=0&&ChainLength>0;
+            int waveCount=chainVfx?BattleChainFrame.OrbitCountFor(visualRank):0;
+            int sparkCount=chainVfx?(visualRank-1)*3:0;
             if(floatingFontSize<=0)floatingFontSize=floatingValue.fontSize;
             floatingValue.fontSize=floatingFontSize*(1+tier*.14f);
-            if(combo)tint=Color.Lerp(BattleScreen.Gold,BattleScreen.Paper,(tier-1)*.3f);
+            if(combo)tint=Color.Lerp(tint,BattleChainFrame.TintFor(visualRank),(visualRank-1)*.25f);
             bool melee=action.Effect==BattleEffect.Slash||action.Effect==BattleEffect.Counter;
             if(source!=null)
             {
@@ -240,32 +244,30 @@ namespace ProjectLC.Battle
             {
                 EnsureChainCaption();chainCaption.gameObject.SetActive(true);
                 chainCaption.text=(action.Effect==BattleEffect.Counter?"반격 ":"")+Mathf.Max(1,ChainLength)+"연계\n<size=20>"+(action.ChainBonusPercent>0?"전투 효과 +"+action.ChainBonusPercent+"%":action.PassiveName!=null?"패시브 발동":"연결")+"</size>";
-                chainCaption.fontSize=30+tier*3;chainCaption.color=Color.Lerp(BattleScreen.Gold,BattleScreen.Paper,tier*.12f);
+                chainCaption.fontSize=30+tier*3;chainCaption.color=BattleChainFrame.TintFor(visualRank);
                 chainCaption.rectTransform.anchoredPosition=new Vector2(0,160);
                 if(comboTonePending){PlayComboTone();comboTonePending=false;}
-                for(int i=0;i<comboWaves.Length;i++)comboWaves[i].gameObject.SetActive(i<tier+1);
-                for(int i=0;i<comboSparks.Length;i++)comboSparks[i].gameObject.SetActive(i<(tier+1)*4);
-                if(comboFlash!=null)comboFlash.gameObject.SetActive(true);
             }
+            for(int i=0;i<comboWaves.Length;i++)comboWaves[i].gameObject.SetActive(i<waveCount);
+            for(int i=0;i<comboSparks.Length;i++)comboSparks[i].gameObject.SetActive(i<sparkCount);
             yield return Tween(combo?Mathf.Max(comboImpactDuration,.32f+tier*.035f):.24f,t=>
             {
-                if(combo)
+                if(chainVfx)
                 {
-                    for(int i=0;i<comboWaves.Length&&i<tier+1;i++)
+                    for(int i=0;i<comboWaves.Length&&i<waveCount;i++)
                     {
-                        float progress=Mathf.Clamp01((t-i*.12f)/(1-i*.12f));var wave=comboWaves[i];
-                        wave.rectTransform.position=targetPoint;wave.rectTransform.sizeDelta=Vector2.one*Mathf.Lerp(70,210+tier*45,progress);
-                        wave.color=new Color(tint.r,tint.g,tint.b,(1-progress)*.95f);
+                        float progress=Mathf.Clamp01((t-i*.2f)/(1-i*.2f));var wave=comboWaves[i];
+                        wave.rectTransform.position=targetPoint;wave.rectTransform.sizeDelta=Vector2.one*Mathf.Lerp(50+visualRank*5,85+visualRank*45,progress);
+                        wave.color=new Color(tint.r,tint.g,tint.b,(1-progress)*(.12f+visualRank*.1f));
                     }
-                    for(int i=0;i<comboSparks.Length&&i<(tier+1)*4;i++)
+                    for(int i=0;i<comboSparks.Length&&i<sparkCount;i++)
                     {
-                        float angle=i*Mathf.PI*2/((tier+1)*4)+.3f;var spark=comboSparks[i];
+                        float angle=i*Mathf.PI*2/sparkCount+.3f;var spark=comboSparks[i];
                         spark.rectTransform.position=targetPoint+new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0)*Mathf.Lerp(28,75+tier*30,Ease(t))*victim.lossyScale.y;
                         spark.rectTransform.localScale=Vector3.one*(1-t)*(.6f+tier*.3f);
                         spark.color=new Color(tint.r,tint.g,tint.b,1-t);
                     }
-                    if(comboFlash!=null)comboFlash.color=new Color(BattleScreen.Gold.r,BattleScreen.Gold.g,BattleScreen.Gold.b,(1-t)*(1-t)*Mathf.Min(.07f,tier*.018f));
-                    if(chainCaption!=null){var captionColor=chainCaption.color;captionColor.a=1-Mathf.SmoothStep(0,1,Mathf.Clamp01((t-.55f)/.45f));chainCaption.color=captionColor;chainCaption.rectTransform.anchoredPosition=new Vector2(0,160+8*t);}
+                    if(combo&&chainCaption!=null){var captionColor=chainCaption.color;captionColor.a=1-Mathf.SmoothStep(0,1,Mathf.Clamp01((t-.55f)/.45f));chainCaption.color=captionColor;chainCaption.rectTransform.anchoredPosition=new Vector2(0,160+8*t);}
                 }
                 if(victim!=null) victim.localPosition=targetHome+((action.Damage>0||defended)?Vector3.right*Mathf.Sin(t*Mathf.PI*(combo?8:6))*(1-t)*(defended&&action.Damage==0?4:combo?10+tier*4:10):Vector3.zero);
                 if(target.Illustration!=null) target.Illustration.color=Color.Lerp(targetColor,defended?BattleScreen.Gold:Color.white,Mathf.Sin(t*Mathf.PI)*(defended?.45f:.8f));

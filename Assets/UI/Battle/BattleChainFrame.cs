@@ -8,6 +8,11 @@ namespace ProjectLC.Battle
         int level = 1;
         float burst;
         public int Level => level;
+        public int OrbitCount => OrbitCountFor(level);
+        public static int OrbitCountFor(int length) => (BattleChain.Length(length)+1)/2;
+        public static Color TintFor(int length) => Color.Lerp(BattleScreen.Muted,BattleScreen.Gold,(BattleChain.Length(length)-1)*.25f);
+        float Strength => (level-1)*.25f;
+        public float BorderOpacity => Mathf.Lerp(.12f,.78f,Strength*Strength);
         public static BattleChainFrame Attach(RectTransform card)
         {
             var child = card.Find("ChainFrame");
@@ -26,28 +31,53 @@ namespace ProjectLC.Battle
             if (active) SetVerticesDirty();
         }
         public void Pulse() { burst = 1; SetVerticesDirty(); }
+        protected override void OnDisable(){burst=0;base.OnDisable();}
         void Update() { burst = Mathf.MoveTowards(burst, 0, Time.unscaledDeltaTime * 3); SetVerticesDirty(); }
         protected override void OnPopulateMesh(UnityEngine.UI.VertexHelper mesh)
         {
             mesh.Clear();var r=rectTransform.rect;
-            float width=1.5f+level*.55f,corner=12+level*3+burst*8;
-            var tint=Color.Lerp(BattleScreen.Gold,BattleScreen.Paper,(level-1)*.12f);
-            tint.a=.58f+.18f*Mathf.Sin(Time.unscaledTime*2.4f+level)+burst*.24f;
+            float strength=Strength,width=.8f+strength*1.5f,corner=7+strength*22+burst*5;
+            var tint=TintFor(level);
+            tint.a=BorderOpacity+strength*.035f*Mathf.Sin(Time.unscaledTime*2+level)+burst*.12f;
             Quad(mesh,r.xMin,r.yMin,r.width,width,tint);Quad(mesh,r.xMin,r.yMax-width,r.width,width,tint);
             Quad(mesh,r.xMin,r.yMin,width,r.height,tint);Quad(mesh,r.xMax-width,r.yMin,width,r.height,tint);
-            var glow=tint;glow.a=.07f+level*.015f+burst*.06f;
-            Quad(mesh,r.xMin,r.yMin,r.width,10,glow);Quad(mesh,r.xMin,r.yMax-10,r.width,10,glow);
-            Quad(mesh,r.xMin,r.yMin,10,r.height,glow);Quad(mesh,r.xMax-10,r.yMin,10,r.height,glow);
-            tint.a=1;
+            var glow=tint;glow.a=.012f+strength*strength*.033f+burst*.025f;
+            Quad(mesh,r.xMin,r.yMin,r.width,5,glow);Quad(mesh,r.xMin,r.yMax-5,r.width,5,glow);
+            Quad(mesh,r.xMin,r.yMin,5,r.height,glow);Quad(mesh,r.xMax-5,r.yMin,5,r.height,glow);
+            tint.a=Mathf.Lerp(.18f,.95f,strength*strength)+burst*.05f;
             for(int x=0;x<2;x++)for(int y=0;y<2;y++)Quad(mesh,x==0?r.xMin:r.xMax-corner,y==0?r.yMin:r.yMax-width,corner,width,tint);
             for(int x=0;x<2;x++)for(int y=0;y<2;y++)Quad(mesh,x==0?r.xMin:r.xMax-width,y==0?r.yMin:r.yMax-corner,width,corner,tint);
-            float distance=Mathf.Repeat(Time.unscaledTime*(.11f+level*.025f)+level*.13f,1)*2*(r.width+r.height);
-            Vector2 point;
-            if(distance<r.width)point=new Vector2(r.xMin+distance,r.yMin+width*.5f);
-            else if((distance-=r.width)<r.height)point=new Vector2(r.xMax-width*.5f,r.yMin+distance);
-            else if((distance-=r.height)<r.width)point=new Vector2(r.xMax-distance,r.yMax-width*.5f);
-            else point=new Vector2(r.xMin+width*.5f,r.yMax-(distance-r.width));
-            float size=3+level*.5f;Quad(mesh,point.x-size*.5f,point.y-size*.5f,size,size,tint);
+            float radius=2.7f+strength*1.8f,phase=Time.unscaledTime*(.065f+strength*.09f);
+            var track=new Rect(r.xMin+radius,r.yMin+radius,r.width-radius*2,r.height-radius*2);
+            for(int orb=0;orb<OrbitCount;orb++)
+            {
+                float position=phase+(float)orb/OrbitCount;
+                for(int tail=6;tail>=1;tail--)
+                {
+                    float fade=1-tail/7f;
+                    var trailTint=tint;trailTint.a=(.08f+strength*.3f)*fade;
+                    Disc(mesh,Perimeter(track,position-tail*(.0015f+strength*.0015f)),radius*fade,trailTint);
+                }
+                var halo=tint;halo.a=.04f+strength*.11f;
+                Vector2 point=Perimeter(track,position);Disc(mesh,point,radius*1.8f,halo);
+                var head=tint;head.a=.5f+strength*.45f;
+                Disc(mesh,point,radius,head);
+            }
+        }
+        static Vector2 Perimeter(Rect rect,float progress)
+        {
+            float distance=Mathf.Repeat(progress,1)*2*(rect.width+rect.height);
+            if(distance<rect.width)return new Vector2(rect.xMin+distance,rect.yMin);
+            if((distance-=rect.width)<rect.height)return new Vector2(rect.xMax,rect.yMin+distance);
+            if((distance-=rect.height)<rect.width)return new Vector2(rect.xMax-distance,rect.yMax);
+            return new Vector2(rect.xMin,rect.yMax-(distance-rect.width));
+        }
+        static void Disc(UnityEngine.UI.VertexHelper mesh,Vector2 center,float radius,Color tint)
+        {
+            const int segments=12;int start=mesh.currentVertCount;mesh.AddVert(center,tint,Vector2.zero);
+            for(int i=0;i<segments;i++)
+            {float angle=i*Mathf.PI*2/segments;mesh.AddVert(center+new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*radius,tint,Vector2.zero);}
+            for(int i=0;i<segments;i++)mesh.AddTriangle(start,start+1+i,start+1+(i+1)%segments);
         }
         static void Quad(UnityEngine.UI.VertexHelper mesh,float x,float y,float width,float height,Color tint)
         {

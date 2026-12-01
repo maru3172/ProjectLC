@@ -9,13 +9,13 @@ namespace ProjectLC.Battle
     {
         public sealed class Step
         {
-            public bool Applied;
+            public bool Applied, RetainedAfterVictory;
             public int Damage, BaseDamage, HealthDamage, BonusDamage, Kills, Shield, Power, Counter, Poison, Target, ChainBonusPercent;
             public string Combo = "", Warning = "", Passive = "";
             public readonly List<int> Sources = new List<int>();
             public readonly List<int> Consumers = new List<int>();
             public int ChainLength {get; internal set;}
-            public bool IsLinked => Applied;
+            public bool IsLinked => Applied || RetainedAfterVictory;
         }
         public Step[] Steps {get;}
         public int ChainLength => Steps.Count(step=>step.Applied);
@@ -29,12 +29,24 @@ namespace ProjectLC.Battle
         {
             var cards=queue.ToArray();Steps=cards.Select(_=>new Step()).ToArray();
             var copy=state.CopyForPreview();
-            int previous=-1,chainLength=0;
+            int previous=-1,chainLength=0,retainedLength=0;
             for(int i=0;i<cards.Length;i++)
             {
                 var step=Steps[i];var item=cards[i];var card=copy.ResolveCard(item.CardId);
                 if(card==null){step.Warning="카드 없음";continue;}
                 step.Target=BattlePlan.ResolveTarget(copy,item);
+                if(copy.Phase==BattlePhase.Reward||copy.Phase==BattlePhase.Victory)
+                {
+                    // Preserve the reserved visual chain without adding unapplied damage or spending costs.
+                    step.RetainedAfterVictory=true;step.Target=item.Target;
+                    step.ChainLength=BattleChain.Length(chainLength+(++retainedLength));
+                    step.ChainBonusPercent=BattleChain.Strengthens(card)?BattleChain.BonusPercent(step.ChainLength):0;
+                    if(previous>=0){step.Sources.Add(previous);Steps[previous].Consumers.Add(i);}
+                    previous=i;
+                    if(copy.Phase==BattlePhase.Reward)UnusedCardCost+=card.Cost;
+                    step.Warning="전투 종료 후 미실행";
+                    continue;
+                }
                 if(!copy.Play(item.CardId,step.Target,chainLength+1))
                 {
                     if(copy.Phase==BattlePhase.Reward)UnusedCardCost+=card.Cost;

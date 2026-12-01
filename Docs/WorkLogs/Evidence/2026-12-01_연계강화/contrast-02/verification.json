@@ -1,0 +1,24 @@
+{
+  "source":"Summary of observed Unity CLI execution responses; raw screenshots and numeric outputs are stored alongside",
+  "baselineCommit":"5a7621ff6744f14520899763f9597525601b3d4a",
+  "executionDateKst":"2026-12-02",
+  "suites":[
+    {"entry":"BattleChainReview.Stages","passed":19,"executeMs":18206},
+    {"entry":"BattleChainReview.After","passed":18,"executeMs":27254},
+    {"entry":"BattleChainReview.Rules","passed":40,"executeMs":33},
+    {"entry":"BattleChainReview.RetainedQueue","passed":21,"executeMs":10071},
+    {"entry":"BattleRefundReview.Rules","passed":20,"executeMs":9},
+    {"entry":"BattleRefundReview.Playback","passed":11,"executeMs":25188},
+    {"entry":"BattleRetargetReview.Rules","passed":29,"executeMs":8}
+  ],
+  "actualOrbitAndWaveCounts":[1,1,2,2,3],
+  "actualSparkCounts":[0,3,6,9,12],
+  "retainedQueue":{"visibleStages":[1,2,3,4,5],"actualAppliedCards":1,"unusedCost":3,"nextWaveEnergy":9,"unappliedDamage":0},
+  "testCorrections":[
+    "Stages ephemeral script: missing System.Collections.Generic using caused CS0246 before execution; added using",
+    "RetainedQueue ephemeral script: private Energy setter caused CS0200 before execution; replaced with a valid six-energy card combination",
+    "Retarget Rules: old expected -1 target after victory conflicts with newly requested reserved target retention; now asserts retained target 2, chain 2 and Applied false"
+  ],
+  "console":{"cursor":50,"newErrors":0,"newWarnings":0,"compilationFailed":false},
+  "limits":"Editor verification only. Alpha values are design settings, not measured optical brightness. No new human recognition/fun, player build, campaign balance or performance claims."
+}

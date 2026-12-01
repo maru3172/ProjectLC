@@ -9,7 +9,7 @@ using UnityEngine;
 
 public static class BattleRefundReview
 {
-    const string Output="Docs/WorkLogs/Evidence/2026-12-01_연계강화/refund-regression";
+    const string Output="Docs/WorkLogs/Evidence/2026-12-01_연계강화/contrast-02/refund-regression";
     static int checks;
     static void Check(bool valid,string message){if(!valid)throw new InvalidOperationException(message);checks++;}
     static void Hand(BattleState state,int hero,params string[] cards){state.Hands[hero].Clear();state.Hands[hero].AddRange(cards);}

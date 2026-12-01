@@ -8,7 +8,7 @@ using UnityEngine;
 
 public static class BattleRetargetReview
 {
-    const string Output = "Docs/WorkLogs/Evidence/2026-12-01_연계강화/retarget-regression";
+    const string Output = "Docs/WorkLogs/Evidence/2026-12-01_연계강화/contrast-02/retarget-regression";
     static int checks;
     static void Check(bool valid,string message) { if(!valid)throw new InvalidOperationException(message);checks++; }
     static void Hand(BattleState state,int hero,params string[] cards)
@@ -78,7 +78,7 @@ public static class BattleRetargetReview
         s=Three();s.Enemies[0].Health=s.Enemies[1].Health=0;s.Enemies[2].Health=1;
         Hand(s,0,"slash","thrust");var ending=new[]{new QueuedCard("slash",2),new QueuedCard("thrust",2)};
         forecast=new BattleForecast(s,ending);
-        Check(forecast.Steps[0].Applied&&!forecast.Steps[1].Applied&&forecast.Steps[1].Target==-1,"Preview stops after the last enemy dies.");
+        Check(forecast.Steps[0].Applied&&!forecast.Steps[1].Applied&&forecast.Steps[1].RetainedAfterVictory&&forecast.Steps[1].Target==2&&forecast.Steps[1].ChainLength==2,"Actual preview stops after the last kill while the reserved target and visual chain remain.");
         Check(s.Play("slash",2)&&s.Phase==BattlePhase.Reward,"The actual last kill still ends the encounter.");
         int energy=s.Energy;
         Check(!s.Play("thrust",BattlePlan.ResolveTarget(s,ending[1]))&&s.Energy==energy&&s.Hands[0].Contains("thrust"),"No enemies means the unexecuted card is not consumed.");
