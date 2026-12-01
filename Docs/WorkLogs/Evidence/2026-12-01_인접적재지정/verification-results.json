@@ -1,0 +1,13 @@
+{
+  "source": "Unity CLI result transcription; per-suite JSON and PNG files were written directly by the runtime scripts",
+  "dateKst": "2026-12-01",
+  "environment": {"unity":"6000.6.10f1","pipeline":"1.0.1","cli":"1.1.0","scene":"SampleScene","resolution":"1920x1080","seed":739},
+  "compile": {"status":"completed","failed":false,"errors":[]},
+  "retargetRules": {"passed":29,"cases":9,"previousNonNearest":1,"currentNonNearest":0,"actualTargets":[2,1,0],"compileMs":236,"executeMs":14},
+  "retargetPlayback": {"passed":10,"actualTargets":[2,1,0],"compileMs":251,"executeMs":11199},
+  "finalRefundRules": {"passed":20,"previousNextWaveEnergy":6,"nextWaveEnergy":8,"refund":2,"compileMs":2932,"executeMs":25},
+  "finalRefundPlayback": {"passed":11,"energies":[8,9],"compileMs":278,"executeMs":25211,"notice":"No extra unused-card or refund text"},
+  "regression": {"rules":24,"reservations":10,"turnStartAndAdvance":9},
+  "console": {"session":"c2f968d4a72249be8eeca6eb4c24cf48","sinceCursor":3,"cursor":4,"newErrors":0,"newWarnings":1,"warning":"Existing Unity AI account API accessibility timeout; repair paused at user's request"},
+  "limits": ["Initial HP, hands and queue are set by the review scripts", "The previous target algorithm is replayed on nine explicit survivor cases, not an old build benchmark", "Play screenshots show final turn label only; energy correctness is asserted on state and the existing energy text", "No user recognition, fun, hardware build or performance comparison"]
+}

@@ -69,13 +69,21 @@ namespace ProjectLC.Battle
         }
         public bool CanExchange(string id) => state.Phase == BattlePhase.Player && !Contains(id) && state.Energy >= 1
             && CalculateEnergy(state.Energy - 1) >= 0 && state.ExchangeOptions(id).Length > 0;
-        // An earlier queued attack can defeat the reserved target. Continue on the next living enemy.
+        // Enemy slots are equally spaced. Keep the original target as the distance origin.
         public static int ResolveTarget(BattleState state,QueuedCard item)
         {
             var card=state.ResolveCard(item.CardId);
             if(card==null||card.Target!=CardTarget.Enemy)return item.Target;
             if(item.Target>=0&&item.Target<state.Enemies.Length&&state.Enemies[item.Target].IsAlive)return item.Target;
-            return Array.FindIndex(state.Enemies,enemy=>enemy.IsAlive);
+            if(item.Target<0||item.Target>=state.Enemies.Length)return Array.FindIndex(state.Enemies,enemy=>enemy.IsAlive);
+            int nearest=-1;
+            for(int i=0;i<state.Enemies.Length;i++)
+            {
+                if(!state.Enemies[i].IsAlive)continue;
+                // Ascending traversal keeps the left slot on an equal-distance tie.
+                if(nearest<0||Math.Abs(i-item.Target)<Math.Abs(nearest-item.Target))nearest=i;
+            }
+            return nearest;
         }
         public void Clear() => cards.Clear();
     }

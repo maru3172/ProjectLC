@@ -351,10 +351,10 @@ namespace ProjectLC.Battle
             foreach (var h in Heroes) { h.Block = 0; h.Counter = 0; }
             Turn++; Energy = 6; Phase = BattlePhase.Player; Plan(); Deal(); return true;
         }
-        public bool NextWave()
+        public bool NextWave(int unusedCardCost = 0)
         {
             if (Phase != BattlePhase.Reward) return false;
-            actions.Clear(); Wave++; Turn++; Energy = 6;
+            actions.Clear(); Wave++; Turn++; Energy = 6 + Math.Min(3, Math.Max(0, unusedCardCost));
             foreach (var h in Heroes) { h.Block = 0; h.Counter = 0; h.Power = 0; }
             Phase = BattlePhase.Player; Spawn(); Deal(); Say(WaveNames[Wave] + "에 진입했습니다."); return true;
         }

@@ -1,0 +1,9 @@
+{
+  "source": "Unity CLI results transcribed; account identifiers and tokens intentionally excluded",
+  "dateKst": "2026-12-01",
+  "baselineConsole": {"error":1,"warn":1,"cursor":2,"tutorialLocation":"TutorialModalWindow.cs:217"},
+  "aiConnectionGates": {"network":true,"signedIn":false,"cloudConnected":false,"cloudProjectAssigned":false,"cloudOrganizationAssigned":false},
+  "tutorialAfterDomainReload": {"codeLoadCount":3,"welcomeOnStartup":false,"sessionWelcomeSeen":false,"welcomeWindows":0,"newErrorsSinceCursor2":0},
+  "rules": {"passed":24,"compileMs":838,"executeMs":25},
+  "verificationLimits": ["Editor process restart not performed", "Manual Welcome window package bug not patched", "AI login and existing Cloud project connection require user action", "Old console entries retained; zero new errors is not zero historical entries"]
+}

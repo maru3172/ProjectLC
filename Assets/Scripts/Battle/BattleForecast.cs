@@ -23,6 +23,7 @@ namespace ProjectLC.Battle
         public int HealthDamage => Steps.Sum(step=>step.HealthDamage);
         public int BonusDamage => Steps.Sum(step=>step.BonusDamage);
         public int Kills => Steps.Sum(step=>step.Kills);
+        public int UnusedCardCost {get;private set;}
 
         public BattleForecast(BattleState state,IEnumerable<QueuedCard> queue)
         {
@@ -36,6 +37,7 @@ namespace ProjectLC.Battle
                 step.Target=BattlePlan.ResolveTarget(copy,item);
                 if(!copy.Play(item.CardId,step.Target))
                 {
+                    if(copy.Phase==BattlePhase.Reward)UnusedCardCost+=card.Cost;
                     step.Warning=copy.Phase!=BattlePhase.Player?"전투 종료 후 미실행":"실행 불가 · 대상 확인";
                     continue;
                 }

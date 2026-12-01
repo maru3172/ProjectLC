@@ -292,7 +292,8 @@ namespace ProjectLC.Battle
             while(handMotion!=null)yield return null;
             view.MainContent.interactable=false;
             var forecast=new BattleForecast(state,queued);
-            for(int i=0;i<queued.Length&&state.Phase==BattlePhase.Player;i++)
+            int i=0;
+            for(;i<queued.Length&&state.Phase==BattlePhase.Player;i++)
             {
                 var item=queued[i];
                 if(i<view.QueueCards.Length){view.QueueCards[i].Outline.enabled=true;view.QueueCards[i].Outline.effectColor=Paper;}
@@ -304,9 +305,10 @@ namespace ProjectLC.Battle
                 }
                 if(i<view.QueueCards.Length){view.QueueCards[i].Group.alpha=.3f;view.QueueCards[i].Outline.enabled=false;}
             }
+            int unusedCardCost=state.Phase==BattlePhase.Reward?queued.Skip(i).Sum(item=>state.ResolveCard(item.CardId)?.Cost??0):0;
             plan.Clear();
             if(state.Phase==BattlePhase.Player) {state.EndTurn();yield return view.Effects.Play(state.DrainActions(),view.Heroes,view.Enemies,state,view.Hint,counterChain:forecast.ChainLength);}
-            yield return PrepareNextPlayerTurn();
+            yield return PrepareNextPlayerTurn(unusedCardCost);
             FinishSequence();
         }
         void StartTurnSequence()
@@ -319,13 +321,13 @@ namespace ProjectLC.Battle
             while(handMotion!=null)yield return null;
             view.MainContent.interactable=false;yield return PrepareNextPlayerTurn();FinishSequence();
         }
-        IEnumerator PrepareNextPlayerTurn()
+        IEnumerator PrepareNextPlayerTurn(int unusedCardCost=0)
         {
             if(state.Phase==BattlePhase.Reward)
             {
                 view.Hint.text="전투 승리";double until=Time.realtimeSinceStartupAsDouble+.55;
                 while(Time.realtimeSinceStartupAsDouble<until)yield return null;
-                plan.Clear();state.NextWave();
+                plan.Clear();state.NextWave(unusedCardCost);
             }
             Render(syncHealth:true);
             if(state.Phase==BattlePhase.Player)yield return view.Effects.PlayTurnStart(view.Heroes,state);
