@@ -1,6 +1,8 @@
 {
   "source": "Unity CLI result transcription; per-suite JSON and PNG files were written directly by the runtime scripts",
   "dateKst": "2026-12-01",
+  "implementationCommit": "c50a4cb4268fcc289cfb418c89764b461d3516f2",
+  "implementationPushedAndRemoteHashVerified": true,
   "environment": {"unity":"6000.6.10f1","pipeline":"1.0.1","cli":"1.1.0","scene":"SampleScene","resolution":"1920x1080","seed":739},
   "compile": {"status":"completed","failed":false,"errors":[]},
   "retargetRules": {"passed":29,"cases":9,"previousNonNearest":1,"currentNonNearest":0,"actualTargets":[2,1,0],"compileMs":236,"executeMs":14},
