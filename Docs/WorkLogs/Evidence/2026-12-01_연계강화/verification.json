@@ -1,0 +1,30 @@
+{
+  "source": "Unity CLI script run and console responses observed in this session; summarized, not a complete editor log",
+  "baselineCommit": "b362a087887c45f719e7137996685e0599bbbc6d",
+  "unity": "6000.6.10f1",
+  "pipeline": "1.0.1",
+  "suites": [
+    {"entry":"BattleChainReview.Rules","passed":40,"compileMs":3074,"executeMs":41},
+    {"entry":"BattleChainReview.After","passed":18,"compileMs":271,"executeMs":27121},
+    {"entry":"BattleRetargetReview.Rules","passed":29},
+    {"entry":"BattleRetargetReview.Playback","passed":10,"executeMs":11142},
+    {"entry":"BattleRefundReview.Rules","passed":20},
+    {"entry":"BattleRefundReview.Playback","passed":11,"executeMs":25126},
+    {"entry":"BattleUiChecks.Rules","passed":24},
+    {"entry":"BattleUiChecks.Reservations","passed":10},
+    {"entry":"BattleUiChecks.TurnStartAndAdvance","passed":9,"executeMs":9794},
+    {"entry":"BattleTurnFadeReview.Playback","passed":24,"executeMs":8986},
+    {"entry":"BattleShieldReview.Run","passed":30,"executeMs":29658},
+    {"entry":"BattleHealthBarReview.Run","passed":26,"executeMs":38670}
+  ],
+  "failuresPreserved": [
+    "Focus energy assumption 3 corrected to authored 2; final energy 8",
+    "Vanguard amount assumption 4 corrected to authored 3",
+    "Queue TMP overflow in after-01; enlarged real text boxes in after-02",
+    "Turn banner centered check failed with top-left pivot; centered pivot fixed without relaxing tolerance",
+    "Ephemeral JsonUtility omitted nested arrays; raw frames saved to CSV in turn fade run-02",
+    "Old health trail test included nested shield track; changed to direct health children and passed"
+  ],
+  "consoleAfterVerification":{"cursor":35,"entries":[],"errorCount":0,"warningCount":0,"compilationFailed":false},
+  "limits":"Editor verification only; no player build, performance comparison, campaign balance or human usability/fun study. Tool durations are not performance improvements."
+}

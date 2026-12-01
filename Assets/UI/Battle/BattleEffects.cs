@@ -26,6 +26,9 @@ namespace ProjectLC.Battle
         [SerializeField,Range(.1f,.6f)] float impactGrowthPerLevel=.3f;
         [SerializeField,Range(.2f,.6f)] float comboImpactDuration=.36f;
         [SerializeField,Range(0,1)] float comboVolume=.65f;
+        [SerializeField,Range(.2f,.8f)] float turnFadeIn=.5f;
+        [SerializeField,Range(.2f,1)] float turnHold=.42f;
+        [SerializeField,Range(.25f,1)] float turnFadeOut=.65f;
         int counterFollowups;
         public int ChainLength {get;private set;}
         bool comboTonePending;
@@ -80,16 +83,33 @@ namespace ProjectLC.Battle
         [SerializeField] BattleIllustration projectile, impact;
         [SerializeField] TMP_Text floatingValue;
         [SerializeField] CanvasGroup floatingGroup;
+        TMP_Text chainCaption;
+        float floatingFontSize;
         readonly Dictionary<RectTransform, Vector3> positions = new Dictionary<RectTransform, Vector3>();
         readonly Dictionary<BattleIllustration, Color> colors = new Dictionary<BattleIllustration, Color>();
         public void Configure(BattleIllustration travel, BattleIllustration hit, TMP_Text value, CanvasGroup group)
         { projectile=travel;impact=hit;floatingValue=value;floatingGroup=group;Cancel(); }
+        void EnsureChainCaption()
+        {
+            if(chainCaption!=null)return;
+            var existing=transform.Find("ChainImpactCaption");
+            var go=existing!=null?existing.gameObject:new GameObject("ChainImpactCaption",typeof(RectTransform),typeof(TextMeshProUGUI));
+            var rect=(RectTransform)go.transform;rect.SetParent(transform,false);
+            rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one*.5f;rect.sizeDelta=new Vector2(320,90);rect.anchoredPosition=new Vector2(0,160);
+            chainCaption=go.GetComponent<TextMeshProUGUI>();chainCaption.font=floatingValue.font;chainCaption.fontSharedMaterial=floatingValue.fontSharedMaterial;
+            chainCaption.fontSize=34;chainCaption.fontStyle=FontStyles.Bold;chainCaption.alignment=TextAlignmentOptions.Center;chainCaption.raycastTarget=false;
+            go.SetActive(false);
+        }
         public void ConfigureTurnStart(DrawCard[] cards,CanvasGroup banner,TMP_Text number)
         {drawCards=cards;turnBanner=banner;turnNumber=number;HideTurnStart();}
         public IEnumerator PlayTurnStart(BattleScreen.UnitView[] heroes,BattleState state)
         {
             Cancel();if(turnBanner==null||drawCards.Length<heroes.Length*BattleState.HandSize)yield break;
+            var bannerRect=(RectTransform)turnBanner.transform;
+            bannerRect.anchoredPosition+=Vector2.Scale(Vector2.one*.5f-bannerRect.pivot,bannerRect.rect.size);
+            bannerRect.pivot=Vector2.one*.5f;
             IsTurnStartPlaying=true;turnNumber.text=state.Turn+"턴";turnBanner.gameObject.SetActive(true);turnBanner.alpha=0;
+            bannerRect.localScale=Vector3.one*.97f;
             var fanCenters=new Vector3[heroes.Length];var destinations=new Vector3[heroes.Length];var tints=new Color[heroes.Length];
             for(int h=0;h<heroes.Length;h++)
             {
@@ -106,7 +126,9 @@ namespace ProjectLC.Battle
             while(Time.realtimeSinceStartupAsDouble-began<2.16)
             {
                 float elapsed=(float)(Time.realtimeSinceStartupAsDouble-began);
-                turnBanner.alpha=elapsed<.18f?Mathf.SmoothStep(0,1,elapsed/.18f):elapsed<.65f?1:1-Mathf.SmoothStep(0,1,(elapsed-.65f)/.25f);
+                float fadeIn=Fade(elapsed/turnFadeIn),fadeOut=Fade((elapsed-turnFadeIn-turnHold)/turnFadeOut);
+                turnBanner.alpha=fadeIn*(1-fadeOut);
+                bannerRect.localScale=Vector3.one*Mathf.Lerp(Mathf.Lerp(.97f,1,fadeIn),.985f,fadeOut);
                 for(int h=0;h<heroes.Length;h++)
                 {
                     if(!state.Heroes[h].IsAlive)continue;
@@ -132,11 +154,13 @@ namespace ProjectLC.Battle
         void HideTurnStart()
         {
             IsTurnStartPlaying=false;if(turnBanner!=null){turnBanner.alpha=0;turnBanner.gameObject.SetActive(false);}
+            if(turnBanner!=null)((RectTransform)turnBanner.transform).localScale=Vector3.one;
             foreach(var card in drawCards)if(card?.Root!=null){card.Group.alpha=0;card.Root.gameObject.SetActive(false);}
         }
         public IEnumerator Play(BattleAction[] actions, BattleScreen.UnitView[] heroes, BattleScreen.UnitView[] enemies, BattleState state, TMP_Text hint, BattleForecast.Step chain=null, int counterChain=0)
         {
-            SetChainLength(chain!=null&&chain.Applied?chain.ChainLength:Mathf.Max(0,counterChain));
+            int actualChain=actions.Length>0?actions[0].ChainLength:0;
+            SetChainLength(actualChain>0?actualChain:chain!=null&&chain.Applied?chain.ChainLength:Mathf.Max(0,counterChain));
             comboTonePending=ChainLength>1||actions.Any(action=>action.BonusDamage>0||action.PassiveName!=null);
             foreach(var action in actions)
             {
@@ -168,6 +192,8 @@ namespace ProjectLC.Battle
                 :action.EnemyActor?BattleScreen.Hex("EF9878"):actor!=null?actor.Illustration.color:BattleScreen.Gold;
             bool combo=!action.EnemyActor&&action.ActorIndex>=0&&(ChainLength>1||action.BonusDamage>0||action.PassiveName!=null);
             int tier=combo?Mathf.Max(1,ComboLevel):0;
+            if(floatingFontSize<=0)floatingFontSize=floatingValue.fontSize;
+            floatingValue.fontSize=floatingFontSize*(1+tier*.14f);
             if(combo)tint=Color.Lerp(BattleScreen.Gold,BattleScreen.Paper,(tier-1)*.3f);
             bool melee=action.Effect==BattleEffect.Slash||action.Effect==BattleEffect.Counter;
             if(source!=null)
@@ -195,7 +221,10 @@ namespace ProjectLC.Battle
             impact.color=impactTint;impact.rectTransform.position=targetPoint;impact.rectTransform.localRotation=Quaternion.identity;
             impact.rectTransform.sizeDelta=Vector2.one*140*(combo?1+tier*impactGrowthPerLevel:1);impact.gameObject.SetActive(true);
             string value=defended?"<size=28>방어 "+action.Absorbed+"</size>"+(action.Damage>0?"\n<color=#"+ColorUtility.ToHtmlStringRGB(tint)+">−"+action.Damage+"</color>":"")
-                :action.Damage>0?"−"+action.Damage:action.Shield>0?"+"+action.Shield:"";
+                :action.Damage>0?"−"+action.Damage:action.AppliedPower>0?"강화 +"+action.AppliedPower:action.Shield>0?"보호막 +"+action.Shield:action.AppliedCounter>0?"반격 "+action.AppliedCounter:"";
+            if(!defended&&action.AppliedPoison>0)value+="\n<size=18>독 +"+action.AppliedPoison+"</size>";
+            if(action.AppliedPower>0&&action.Shield>0)value+="\n<size=18>보호막 +"+action.Shield+"</size>";
+            if(action.Shield>0&&action.AppliedCounter>0)value+="\n<size=18>반격 "+action.AppliedCounter+"</size>";
             floatingValue.text=value;floatingValue.color=impactTint;floatingValue.rectTransform.position=targetPoint+Vector3.up*95;
             floatingValue.gameObject.SetActive(value.Length>0);floatingGroup.alpha=1;
             target.Health.text=$"{action.HealthAfter}<size=16> / {maximum}</size>";
@@ -209,29 +238,34 @@ namespace ProjectLC.Battle
             IsComboImpact=combo;
             if(combo)
             {
+                EnsureChainCaption();chainCaption.gameObject.SetActive(true);
+                chainCaption.text=(action.Effect==BattleEffect.Counter?"반격 ":"")+Mathf.Max(1,ChainLength)+"연계\n<size=20>"+(action.ChainBonusPercent>0?"전투 효과 +"+action.ChainBonusPercent+"%":action.PassiveName!=null?"패시브 발동":"연결")+"</size>";
+                chainCaption.fontSize=30+tier*3;chainCaption.color=Color.Lerp(BattleScreen.Gold,BattleScreen.Paper,tier*.12f);
+                chainCaption.rectTransform.anchoredPosition=new Vector2(0,160);
                 if(comboTonePending){PlayComboTone();comboTonePending=false;}
-                for(int i=0;i<comboWaves.Length;i++)comboWaves[i].gameObject.SetActive(i<tier);
-                for(int i=0;i<comboSparks.Length;i++)comboSparks[i].gameObject.SetActive(i<tier*4);
+                for(int i=0;i<comboWaves.Length;i++)comboWaves[i].gameObject.SetActive(i<tier+1);
+                for(int i=0;i<comboSparks.Length;i++)comboSparks[i].gameObject.SetActive(i<(tier+1)*4);
                 if(comboFlash!=null)comboFlash.gameObject.SetActive(true);
             }
-            yield return Tween(combo?comboImpactDuration:.24f,t=>
+            yield return Tween(combo?Mathf.Max(comboImpactDuration,.32f+tier*.035f):.24f,t=>
             {
                 if(combo)
                 {
-                    for(int i=0;i<comboWaves.Length&&i<tier;i++)
+                    for(int i=0;i<comboWaves.Length&&i<tier+1;i++)
                     {
                         float progress=Mathf.Clamp01((t-i*.12f)/(1-i*.12f));var wave=comboWaves[i];
-                        wave.rectTransform.position=targetPoint;wave.rectTransform.sizeDelta=Vector2.one*Mathf.Lerp(65,190+tier*65,progress);
-                        wave.color=new Color(tint.r,tint.g,tint.b,(1-progress)*.8f);
+                        wave.rectTransform.position=targetPoint;wave.rectTransform.sizeDelta=Vector2.one*Mathf.Lerp(70,210+tier*45,progress);
+                        wave.color=new Color(tint.r,tint.g,tint.b,(1-progress)*.95f);
                     }
-                    for(int i=0;i<comboSparks.Length&&i<tier*4;i++)
+                    for(int i=0;i<comboSparks.Length&&i<(tier+1)*4;i++)
                     {
-                        float angle=i*Mathf.PI*2/(tier*4)+.3f;var spark=comboSparks[i];
+                        float angle=i*Mathf.PI*2/((tier+1)*4)+.3f;var spark=comboSparks[i];
                         spark.rectTransform.position=targetPoint+new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0)*Mathf.Lerp(28,75+tier*30,Ease(t))*victim.lossyScale.y;
                         spark.rectTransform.localScale=Vector3.one*(1-t)*(.6f+tier*.3f);
                         spark.color=new Color(tint.r,tint.g,tint.b,1-t);
                     }
-                    if(comboFlash!=null)comboFlash.color=new Color(BattleScreen.Gold.r,BattleScreen.Gold.g,BattleScreen.Gold.b,(1-t)*(1-t)*Mathf.Min(.13f,tier*.035f));
+                    if(comboFlash!=null)comboFlash.color=new Color(BattleScreen.Gold.r,BattleScreen.Gold.g,BattleScreen.Gold.b,(1-t)*(1-t)*Mathf.Min(.07f,tier*.018f));
+                    if(chainCaption!=null){var captionColor=chainCaption.color;captionColor.a=1-Mathf.SmoothStep(0,1,Mathf.Clamp01((t-.55f)/.45f));chainCaption.color=captionColor;chainCaption.rectTransform.anchoredPosition=new Vector2(0,160+8*t);}
                 }
                 if(victim!=null) victim.localPosition=targetHome+((action.Damage>0||defended)?Vector3.right*Mathf.Sin(t*Mathf.PI*(combo?8:6))*(1-t)*(defended&&action.Damage==0?4:combo?10+tier*4:10):Vector3.zero);
                 if(target.Illustration!=null) target.Illustration.color=Color.Lerp(targetColor,defended?BattleScreen.Gold:Color.white,Mathf.Sin(t*Mathf.PI)*(defended?.45f:.8f));
@@ -239,6 +273,7 @@ namespace ProjectLC.Battle
                 if(floatingValue!=null) floatingValue.rectTransform.position=targetPoint+Vector3.up*(95+35*t);
             });
             HideComboVfx();
+            if(chainCaption!=null)chainCaption.gameObject.SetActive(false);
             if(victim!=null) victim.localPosition=targetHome;if(target.Illustration!=null) target.Illustration.color=targetColor;
             if(action.HealthAfter==0) target.Group.alpha=.35f;
             if(melee&&source!=null)
@@ -254,6 +289,7 @@ namespace ProjectLC.Battle
             if(!colors.ContainsKey(graphic)) colors.Add(graphic,graphic.color);
         }
         static float Ease(float t)=>t*t*(3-2*t);
+        static float Fade(float t){t=Mathf.Clamp01(t);return t*t*t*(t*(t*6-15)+10);}
         static IEnumerator Tween(float duration,Action<float> apply)
         {
             for(float elapsed=0;elapsed<duration;elapsed+=Time.unscaledDeltaTime) { apply(Mathf.Clamp01(elapsed/duration));yield return null; }
@@ -267,6 +303,8 @@ namespace ProjectLC.Battle
             if(projectile!=null) projectile.gameObject.SetActive(false);
             if(impact!=null) { impact.rectTransform.localScale=Vector3.one;impact.gameObject.SetActive(false); }
             if(floatingValue!=null) floatingValue.gameObject.SetActive(false);
+            if(floatingValue!=null&&floatingFontSize>0)floatingValue.fontSize=floatingFontSize;
+            if(chainCaption!=null)chainCaption.gameObject.SetActive(false);
         }
         void OnDisable()=>Cancel();
         void OnDestroy(){if(comboTone!=null)Destroy(comboTone);}

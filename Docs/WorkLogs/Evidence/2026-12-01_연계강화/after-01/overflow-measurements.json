@@ -1,0 +1,9 @@
+{
+  "source":"Live TMP measurement during failed first UI verification; summarized from tool outputs",
+  "draft":[
+    {"label":"ChainLevelLabel","fontPx":20,"width":105,"height":40,"preferredHeight":55.6,"overflow":true},
+    {"label":"QueueCombo","fontPx":21,"width":104,"height":40,"preferredHeight":69.28,"overflow":true}
+  ],
+  "discardedTrial":{"lineHeight":20,"chainPreferredHeight":46.64,"valuePreferredHeight":66.72,"result":"Still overflows; Play-only trial discarded"},
+  "final":{"chainBox":[98,64],"valueBox":[112,64],"chainPreferredHeight":55.6,"valuePreferredHeight":57.96,"overflow":false,"validatedBy":"after-02 playback assertions"}
+}

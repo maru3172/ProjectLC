@@ -1,0 +1,1 @@
+{"assertions":24,"runs":[{"Trigger":"restart","Turn":1,"Duration":2.1567113399505615,"MaxFrameGap":0.09064739942550659},{"Trigger":"next-turn","Turn":2,"Duration":2.1622931957244873,"MaxFrameGap":0.08279293775558472}]}

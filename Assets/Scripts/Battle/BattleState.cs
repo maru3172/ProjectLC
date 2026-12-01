@@ -17,6 +17,7 @@ namespace ProjectLC.Battle
         public bool AppliedMark, UsedMark;
         public bool OtherBuffAfter, DebuffAfter;
         public int AppliedPower, AppliedCounter, AppliedVulnerable, AppliedPoison;
+        public int ChainLength, ChainBonusPercent;
     }
     public sealed class BattleUnit
     {
@@ -216,10 +217,11 @@ namespace ProjectLC.Battle
             Energy--; Hands[c.Hero][Hands[c.Hero].IndexOf(id)] = replacement;
             Say($"{Heroes[c.Hero].Name} · {c.Name} → {ResolveCard(replacement).Name}"); return true;
         }
-        public bool Play(string id, int target = 0)
+        public bool Play(string id, int target = 0, int chainLength = 1)
         {
             if (!CanPlay(id)) return false;
             var c = ResolveCard(id);
+            chainLength = BattleChain.Length(chainLength);
             BattleUnit[] targets;
             if (c.Target == CardTarget.Enemy || c.Target == CardTarget.Ally)
             {
@@ -236,14 +238,16 @@ namespace ProjectLC.Battle
             foreach (var t in targets)
             {
                 int healthBefore=t.Health,blockBefore=t.Block;
-                int attackDamage=0,bonusDamage=0,block=c.Block,power=c.Power,counter=c.Counter;
+                int attackDamage=0,bonusDamage=0,block=BattleChain.Scale(c.Block,chainLength),power=BattleChain.Scale(c.Power,chainLength),counter=BattleChain.Scale(c.Counter,chainLength);
+                int poison=BattleChain.Scale(c.Poison,chainLength);
                 bool usedMark=false,appliedMark=c.Mark;
                 string passiveName=null,passiveText=null;
                 var combo=new List<string>();
+                if(chainLength>1&&BattleChain.Strengthens(c))combo.Add(chainLength+"연계");
                 if(c.Damage>0)
                 {
                     bool prepared=t.Marked||t.Vulnerable>0;
-                    int damage=c.Damage+actor.Power;
+                    int damage=BattleChain.Scale(c.Damage,chainLength)+actor.Power;
                     if(actor.Power>0)combo.Add("강화");
                     if(t.Marked&&UsesMark(c)){damage+=c.DefinitionId=="shot"?7:6;combo.Add("표식");usedMark=true;}
                     if(actor.Passive==BattlePassive.Precision&&t.Marked)
@@ -256,7 +260,7 @@ namespace ProjectLC.Battle
                     attackDamage=damage;bonusDamage=damage-c.Damage;Hit(t,damage);
                     if(actor.Passive==BattlePassive.Vanguard&&prepared)vanguardTriggered=true;
                 }
-                t.Marked|=c.Mark;t.Vulnerable+=c.Vulnerable;t.Poison+=c.Poison;
+                t.Marked|=c.Mark;t.Vulnerable+=c.Vulnerable;t.Poison+=poison;
                 if(actor.Passive==BattlePassive.Trail&&!actor.PassiveUsed&&c.Damage>0&&c.Target==CardTarget.Enemy&&t.IsAlive&&!t.Marked)
                 {
                     t.Marked=true;appliedMark=true;actor.PassiveUsed=true;
@@ -275,18 +279,19 @@ namespace ProjectLC.Battle
                     Damage=Math.Max(0,healthBefore-t.Health),Absorbed=Math.Max(0,blockBefore-t.Block+block),
                     Shield=block,HealthAfter=t.Health,BlockAfter=t.Block,AttackDamage=attackDamage,BonusDamage=bonusDamage,
                     Combo=string.Join(" + ",combo),AppliedMark=appliedMark,UsedMark=usedMark,AppliedPower=power,AppliedCounter=counter,
-                    AppliedVulnerable=c.Vulnerable,AppliedPoison=c.Poison,
+                    AppliedVulnerable=c.Vulnerable,AppliedPoison=poison,
+                    ChainLength=chainLength,ChainBonusPercent=BattleChain.Strengthens(c)?BattleChain.BonusPercent(chainLength):0,
                     PassiveName=passiveName,PassiveText=passiveText,
                     Effect=c.Block>0?BattleEffect.Shield:power>0||counter>0?BattleEffect.Buff:c.Energy>0?BattleEffect.Energy
                         :(c.IsCommon?actor.Archetype:c.Archetype)==0?BattleEffect.Slash:(c.IsCommon?actor.Archetype:c.Archetype)==1?BattleEffect.Arrow:BattleEffect.Magic,
-                    Name=c.Name,Status=power>0?"공격 강화 +"+power:counter>0?"반격 "+counter:appliedMark?"표식":c.Vulnerable>0?"취약 "+c.Vulnerable:c.Poison>0?"독 "+c.Poison:c.Energy>0?"행동력 +"+c.Energy:null
+                    Name=c.Name,Status=power>0?"공격 강화 +"+power:counter>0?"반격 "+counter:appliedMark?"표식":c.Vulnerable>0?"취약 "+c.Vulnerable:poison>0?"독 "+poison:c.Energy>0?"행동력 +"+c.Energy:null
                 },t);
             }
             if(vanguardTriggered)
             {
                 actor.Block+=passive.Amount;
                 AddAction(new BattleAction{ActorIndex=c.Hero,TargetIndex=c.Hero,Shield=passive.Amount,
-                    HealthAfter=actor.Health,BlockAfter=actor.Block,Effect=BattleEffect.Shield,
+                    HealthAfter=actor.Health,BlockAfter=actor.Block,Effect=BattleEffect.Shield,ChainLength=chainLength,
                     Name=passive.Name,PassiveName=passive.Name,PassiveText="자신 보호막 +"+passive.Amount},actor);
             }
             foreach(var name in actions.Where(a=>a.PassiveName!=null).Select(a=>a.PassiveName).Distinct())Say(actor.Name+" · 패시브 · "+name);

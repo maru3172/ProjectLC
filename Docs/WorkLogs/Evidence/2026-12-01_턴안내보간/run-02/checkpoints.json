@@ -1,0 +1,44 @@
+[
+  {
+    "trigger": "restart",
+    "requestedSeconds": 0.18,
+    "actualSeconds": 0.1784876,
+    "alpha": 0.270041227,
+    "scale": 0.978101254
+  },
+  {
+    "trigger": "restart",
+    "requestedSeconds": 0.65,
+    "actualSeconds": 0.6495756,
+    "alpha": 1.0,
+    "scale": 1.0
+  },
+  {
+    "trigger": "restart",
+    "requestedSeconds": 1.23,
+    "actualSeconds": 1.22981524,
+    "alpha": 0.5219519,
+    "scale": 0.992829263
+  },
+  {
+    "trigger": "next-turn",
+    "requestedSeconds": 0.18,
+    "actualSeconds": 0.1802042,
+    "alpha": 0.25834015,
+    "scale": 0.977750242
+  },
+  {
+    "trigger": "next-turn",
+    "requestedSeconds": 0.65,
+    "actualSeconds": 0.6522245,
+    "alpha": 1.0,
+    "scale": 1.0
+  },
+  {
+    "trigger": "next-turn",
+    "requestedSeconds": 1.23,
+    "actualSeconds": 1.22883022,
+    "alpha": 0.540597558,
+    "scale": 0.993109
+  }
+]

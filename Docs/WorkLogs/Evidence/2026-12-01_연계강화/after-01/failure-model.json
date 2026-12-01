@@ -1,0 +1,7 @@
+{
+  "source":"Unity CLI failure transcription",
+  "entry":"BattleChainReview.Rules",
+  "failure":"Resource recovery stays at its authored amount and does not claim a combat bonus",
+  "cause":"The review assumed Focus gives 3 energy. Actual authored Focus gives 2, so 6 becomes 8, with ChainBonusPercent 0.",
+  "resolution":"Correct expected energy to 8; keep production resource recovery unchanged."
+}

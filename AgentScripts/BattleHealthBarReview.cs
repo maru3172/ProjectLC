@@ -10,7 +10,7 @@ using UnityEngine;
 // Run in SampleScene Play Mode via Pipeline, outside Assets to avoid runtime test components.
 public static class BattleHealthBarReview
 {
-    const string Output = "Docs/WorkLogs/Evidence/2026-11-30_체력잔상/run-02";
+    const string Output = "Docs/WorkLogs/Evidence/2026-12-01_연계강화/health-regression";
     [Serializable] public sealed class Sample
     {
         public string Phase;
@@ -51,7 +51,7 @@ public static class BattleHealthBarReview
         var impact = (BattleIllustration)typeof(BattleEffects).GetField("impact", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(view.Effects);
         bool earlyDamage = false; float displayedHealth = fill.anchorMax.x;
         Check(!graphic.raycastTarget && !graphic.enabled, "The initial trail is hidden and does not block clicks.");
-        Check(fill.parent.GetComponentsInChildren<UnityEngine.UI.Image>(true).Count(i => i.name == "HealthDamageTrail") == 1, "A health bar has exactly one trail.");
+        Check(fill.parent.Cast<Transform>().Count(i => i.name == "HealthDamageTrail") == 1, "A health bar has exactly one direct trail; the nested shield gauge owns its separate trail.");
         Directory.CreateDirectory(Output);
         var samples = new List<Sample>(); string phase = "attack";
         double began = Time.realtimeSinceStartupAsDouble; int previousFrame = -1;

@@ -8,7 +8,7 @@ using UnityEngine;
 
 public static class BattleRetargetReview
 {
-    const string Output = "Docs/WorkLogs/Evidence/2026-12-01_인접적재지정/run-01";
+    const string Output = "Docs/WorkLogs/Evidence/2026-12-01_연계강화/retarget-regression";
     static int checks;
     static void Check(bool valid,string message) { if(!valid)throw new InvalidOperationException(message);checks++; }
     static void Hand(BattleState state,int hero,params string[] cards)
@@ -60,20 +60,20 @@ public static class BattleRetargetReview
 
         s=Three();ChainState(s);var queue=Chain();var forecast=new BattleForecast(s,queue);
         Check(forecast.Steps.Select(x=>x.Target).SequenceEqual(new[]{2,1,0})&&forecast.Steps.All(x=>x.Applied),"Preview redirects successive kills from right to middle to left.");
-        Check(forecast.HealthDamage==17&&forecast.ChainLength==3,"Preview keeps three actions, their chain and seventeen actual health damage.");
+        Check(forecast.HealthDamage==23&&forecast.ChainLength==3,"Preview keeps three actions, their chain and twenty-three actual health damage.");
         Check(s.Enemies.Select(e=>e.Health).SequenceEqual(new[]{30,5,1})&&s.Energy==6,"Forecast does not mutate the live battle.");
         var actualTargets=new int[3];int appliedDamage=0;
         for(int i=0;i<queue.Length;i++)
         {
             int target=BattlePlan.ResolveTarget(s,queue[i]);
-            Check(s.Play(queue[i].CardId,target),"A redirected queued card still executes: "+i);
+            Check(s.Play(queue[i].CardId,target,i+1),"A redirected queued card still executes: "+i);
             var action=s.DrainActions().Single(a=>a.EnemyTarget);
             actualTargets[i]=action.TargetIndex;appliedDamage+=action.Damage;
         }
         Check(actualTargets.SequenceEqual(new[]{2,1,0})&&appliedDamage==forecast.HealthDamage,"Actual model actions match preview targets and damage.");
         Check(s.Energy==2&&!s.Hands[0].Contains("slash")&&!s.Hands[0].Contains("thrust")&&!s.Hands[1].Contains("shot"),"Each redirected action spends its cost and card exactly once.");
         Check(queue.All(q=>q.Target==2),"Reservation anchors remain on the original target.");
-        Check(s.Enemies[0].Health==19&&!s.Enemies[1].IsAlive&&!s.Enemies[2].IsAlive,"The nearest middle enemy is hit before the more distant left enemy.");
+        Check(s.Enemies[0].Health==13&&!s.Enemies[1].IsAlive&&!s.Enemies[2].IsAlive,"The nearest middle enemy is hit before the more distant left enemy.");
 
         s=Three();s.Enemies[0].Health=s.Enemies[1].Health=0;s.Enemies[2].Health=1;
         Hand(s,0,"slash","thrust");var ending=new[]{new QueuedCard("slash",2),new QueuedCard("thrust",2)};
@@ -116,15 +116,15 @@ public static class BattleRetargetReview
         await Until(()=>view.Enemies[1].Health.text.StartsWith("0<"));
         Check(state.Enemies[0].Health==30&&impact.gameObject.activeSelf&&Vector3.Distance(impact.rectTransform.position,view.Enemies[1].Illustration.rectTransform.TransformPoint(view.Enemies[1].Illustration.rectTransform.rect.center))<30,"The second real impact hits the nearer middle slot while the distant left slot is untouched.");
         await Task.Delay(70);ScreenCapture.CaptureScreenshot(Path.GetFullPath(Output+"/redirect-middle.png"));
-        await Until(()=>state.Enemies[0].Health==19);screen.Render(false);
+        await Until(()=>state.Enemies[0].Health==13);screen.Render(false);
         Check(view.Enemies[0].Health.text.StartsWith("30<")&&state.Energy==2,"The next redirect spends the shot once and still waits for the left impact.");
-        await Until(()=>view.Enemies[0].Health.text.StartsWith("19<"));
+        await Until(()=>view.Enemies[0].Health.text.StartsWith("13<"));
         Check(impact.gameObject.activeSelf&&Vector3.Distance(impact.rectTransform.position,view.Enemies[0].Illustration.rectTransform.TransformPoint(view.Enemies[0].Illustration.rectTransform.rect.center))<30,"The third real impact reaches the last living left enemy.");
         Check(reservations.All(q=>q.Target==2),"Playback preserves the queue's original reservation anchors.");
         await Task.Delay(70);ScreenCapture.CaptureScreenshot(Path.GetFullPath(Output+"/redirect-left.png"));await Idle(screen);
-        Check(state.Enemies[0].Health==19&&state.Turn>=3&&!screen.IsPresenting,"Playback finishes the turn normally without dropping a card.");
+        Check(state.Enemies[0].Health==13&&state.Turn>=3&&!screen.IsPresenting,"Playback finishes the turn normally without dropping a card.");
         screen.Restart();await Idle(screen);
-        File.WriteAllText(Output+"/playback.json","{\"assertions\":"+checks+",\"actualTargets\":[2,1,0],\"totalHealthDamage\":17}");
+        File.WriteAllText(Output+"/playback.json","{\"assertions\":"+checks+",\"actualTargets\":[2,1,0],\"totalHealthDamage\":23}");
         return new{suite="Actual queued redirect playback",passed=checks,actualTargets=new[]{2,1,0},output=Output};
     }
 }

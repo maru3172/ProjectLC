@@ -63,11 +63,50 @@ namespace ProjectLC.Battle
             public UnityEngine.UI.Outline Outline;
             public BattleIllustration Icon;
             public BattleCardInput Input;
+            BattleChainFrame chainFrame;
+            public void SetChain(int length,bool boosted)
+            {
+                if(Combo!=null)
+                {
+                    var rect=Combo.rectTransform;rect.sizeDelta=new Vector2(rect.sizeDelta.x,62);Combo.lineSpacing=-3;
+                    var strip=Play.transform.Find("ComboStrip") as RectTransform;if(strip!=null)strip.sizeDelta=new Vector2(strip.sizeDelta.x,64);
+                    Description.rectTransform.anchoredPosition=new Vector2(Description.rectTransform.anchoredPosition.x,-193);
+                    Icon.rectTransform.anchoredPosition=new Vector2(Icon.rectTransform.anchoredPosition.x,-196);
+                }
+                if(chainFrame==null)chainFrame=BattleChainFrame.Attach((RectTransform)Play.transform);
+                chainFrame.SetLevel(length,boosted);
+            }
         }
         [Serializable] public sealed class QueueView
         {
             public UnityEngine.UI.Button Button;
             public TMP_Text Name, Cost, Target, Combo, Link;
+            TMP_Text chainLabel;
+            BattleChainFrame chainFrame;
+            public void SetChain(int length,int percent,bool boosted,bool applied)
+            {
+                if(chainFrame==null)chainFrame=BattleChainFrame.Attach((RectTransform)Button.transform);
+                chainFrame.SetLevel(length,applied&&boosted);
+                if(chainLabel==null)
+                {
+                    var child=Button.transform.Find("ChainLevelLabel");
+                    var go=child!=null?child.gameObject:new GameObject("ChainLevelLabel",typeof(RectTransform),typeof(TextMeshProUGUI));
+                    var rect=(RectTransform)go.transform;rect.SetParent(Button.transform,false);
+                    rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(0,1);rect.anchoredPosition=new Vector2(12,-68);rect.sizeDelta=new Vector2(98,64);
+                    chainLabel=go.GetComponent<TextMeshProUGUI>();chainLabel.font=Name.font;chainLabel.fontSharedMaterial=Name.fontSharedMaterial;
+                    chainLabel.fontSize=20;chainLabel.fontStyle=FontStyles.Bold;chainLabel.alignment=TextAlignmentOptions.Left;chainLabel.raycastTarget=false;
+                    chainLabel.lineSpacing=-3;
+                }
+                chainLabel.gameObject.SetActive(applied);
+                chainLabel.color=Color.Lerp(Gold,Paper,Mathf.Max(0,length-1)*.12f);
+                chainLabel.text=applied?length+"연계\n<size=14>"+(percent>0?"+"+percent+"% 강화":boosted?"상태 강화":"기본 효과")+"</size>":"";
+                if(Combo!=null)
+                {
+                    var rect=Combo.rectTransform;rect.anchoredPosition=new Vector2(110,-68);rect.sizeDelta=new Vector2(112,64);
+                    Combo.fontSize=21;
+                    Combo.lineSpacing=-4;
+                }
+            }
             public BattleIllustration[] ChainPips=Array.Empty<BattleIllustration>();
             public UnityEngine.UI.Image ChainRail,LinkGlow;
             public UnityEngine.UI.Image Accent;
@@ -292,14 +331,17 @@ namespace ProjectLC.Battle
             while(handMotion!=null)yield return null;
             view.MainContent.interactable=false;
             var forecast=new BattleForecast(state,queued);
+            int chainLength=0;
             int i=0;
             for(;i<queued.Length&&state.Phase==BattlePhase.Player;i++)
             {
                 var item=queued[i];
                 if(i<view.QueueCards.Length){view.QueueCards[i].Outline.enabled=true;view.QueueCards[i].Outline.effectColor=Paper;}
-                if(state.Play(item.CardId,BattlePlan.ResolveTarget(state,item)))
+                if(state.Play(item.CardId,BattlePlan.ResolveTarget(state,item),chainLength+1))
                 {
+                    chainLength++;
                     var actions=state.DrainActions();
+                    if(i<view.QueueCards.Length)view.QueueCards[i].Button.GetComponentInChildren<BattleChainFrame>()?.Pulse();
                     yield return view.Effects.PlayQueueLink(view.QueueCards,forecast.Steps[i],i);
                     yield return view.Effects.Play(actions,view.Heroes,view.Enemies,state,view.Hint,forecast.Steps[i]);
                 }
@@ -387,8 +429,16 @@ namespace ProjectLC.Battle
             }
             view.QueueDropArea.gameObject.SetActive(handVisible||plan.Cards.Count>0);
             var forecast=new BattleForecast(state,plan.Cards);
-            view.QueueCount.text=$"행동 큐  {plan.Cards.Count}/{BattlePlan.MaxQueuedCards}";
-            view.QueueContent.sizeDelta=new Vector2(1240,114);
+            int highest=forecast.Steps.Count(s=>s.Applied),bonus=forecast.Steps.Select(s=>s.ChainBonusPercent).DefaultIfEmpty(0).Max();
+            view.QueueCount.text=$"행동 큐  {plan.Cards.Count}/{BattlePlan.MaxQueuedCards}"+(highest>1?$"  ·  {highest}연계 준비"+(bonus>0?$"  ·  효과 최대 +{bonus}%":""):"");
+            if(view.QueueDropArea.sizeDelta.y<180)
+            {
+                float grow=180-view.QueueDropArea.sizeDelta.y;
+                view.QueueDropArea.anchoredPosition+=Vector2.up*grow;
+                view.QueueDropArea.sizeDelta=new Vector2(view.QueueDropArea.sizeDelta.x,180);
+            }
+            var queueViewport=(RectTransform)view.QueueContent.parent;queueViewport.sizeDelta=new Vector2(queueViewport.sizeDelta.x,144);
+            view.QueueContent.sizeDelta=new Vector2(1240,144);
             int focus=hoveredQueue>=0&&hoveredQueue<plan.Cards.Count?hoveredQueue:selectedQueued;
             var related=new HashSet<int>();
             if(focus>=0&&focus<forecast.Steps.Length)
@@ -400,22 +450,24 @@ namespace ProjectLC.Battle
             for(int i=0;i<view.QueueCards.Length;i++)
             {
                 var slot=view.QueueCards[i];slot.Button.gameObject.SetActive(true);
+                ((RectTransform)slot.Button.transform).sizeDelta=new Vector2(232,140);
                 slot.Input.Configure(this,(RectTransform)slot.Button.transform,null,i);
                 slot.Button.targetGraphic.raycastTarget=i<plan.Cards.Count;
-                if(i>=plan.Cards.Count){slot.Name.text="";slot.Target.text="";slot.Cost.text=(i+1).ToString("00");slot.Cost.color=Muted;slot.Accent.color=Hex("50696E");slot.Group.alpha=1;slot.Button.interactable=false;slot.Outline.enabled=true;slot.Outline.effectColor=Hex("354446");if(slot.Combo!=null)slot.Combo.text="";foreach(var pip in slot.ChainPips)if(pip!=null)pip.gameObject.SetActive(false);if(slot.ChainRail!=null)slot.ChainRail.enabled=false;if(slot.LinkGlow!=null)slot.LinkGlow.enabled=false;if(slot.Link!=null)slot.Link.text="";slot.Input.SetPose(new Vector2(i*248,0),0,true);continue;}
+                if(i>=plan.Cards.Count){slot.SetChain(1,0,false,false);slot.Name.text="";slot.Target.text="";slot.Cost.text=(i+1).ToString("00");slot.Cost.color=Muted;slot.Accent.color=Hex("50696E");slot.Group.alpha=1;slot.Button.interactable=false;slot.Outline.enabled=true;slot.Outline.effectColor=Hex("354446");if(slot.Combo!=null)slot.Combo.text="";foreach(var pip in slot.ChainPips)if(pip!=null)pip.gameObject.SetActive(false);if(slot.ChainRail!=null)slot.ChainRail.enabled=false;if(slot.LinkGlow!=null)slot.LinkGlow.enabled=false;if(slot.Link!=null)slot.Link.text="";slot.Input.SetPose(new Vector2(i*248,0),0,true);continue;}
                 var item=plan.Cards[i];var card=state.ResolveCard(item.CardId);
                 var step=forecast.Steps[i];
+                slot.SetChain(step.ChainLength,step.ChainBonusPercent,step.ChainLength>1||IsBoosted(card,step),step.Applied);
                 slot.Name.text=card.Name;slot.Cost.text=(i+1).ToString("00");slot.Cost.color=Gold;slot.Accent.color=step.IsLinked?Gold:card.IsCommon?Gold:Hex(state.Heroes[card.Hero].ColorHex);slot.Group.alpha=step.Applied?1:.5f;slot.Outline.enabled=true;
                 slot.Outline.effectColor=related.Contains(i)?Paper:step.IsLinked?Gold:Hex("354446");
                 if(slot.Combo!=null){slot.Combo.text=step.Applied?StrengthPreview(card,step,true):"";slot.Combo.color=step.IsLinked||IsBoosted(card,step)?Gold:Muted;}
                 for(int pip=0;pip<slot.ChainPips.Length;pip++)
                 {
                     var graphic=slot.ChainPips[pip];if(graphic==null)continue;
-                    graphic.gameObject.SetActive(step.IsLinked&&pip<step.ChainLength);
+                    graphic.gameObject.SetActive(false);
                     graphic.color=related.Contains(i)?Paper:Gold;
                 }
                 if(slot.Link!=null)slot.Link.text="";
-                if(slot.ChainRail!=null){slot.ChainRail.enabled=step.IsLinked&&step.ChainLength>1;slot.ChainRail.rectTransform.sizeDelta=new Vector2((Mathf.Min(slot.ChainPips.Length,step.ChainLength)-1)*22,2);slot.ChainRail.color=Gold;}
+                if(slot.ChainRail!=null)slot.ChainRail.enabled=false;
                 if(slot.LinkGlow!=null){slot.LinkGlow.enabled=i<forecast.Steps.Length-1&&forecast.Steps[i+1].Sources.Contains(i);slot.LinkGlow.color=Gold;}
                 slot.Target.text=TargetLabel(card,step.Target);slot.Button.interactable=true;slot.Input.Configure(this,(RectTransform)slot.Button.transform,card.Id,i);
                 slot.Input.SetPose(new Vector2(i*248,0),0);
@@ -438,6 +490,7 @@ namespace ProjectLC.Battle
                 var card=state.ResolveCard(visibleCards[i]);
                 slot.Type.text=(card.IsCommon?"공용 카드":"직업 카드")+" · "+card.Type;
                 slot.Outline.enabled=false;slot.Outline.effectDistance=Vector2.one*2;slot.Combo.text="";slot.Icon.rectTransform.localScale=Vector3.one;
+                slot.SetChain(1,false);slot.Combo.fontSize=17;
                 slot.Accent.color=card.IsCommon?Gold:Hex(state.Heroes[card.Hero].ColorHex);
                 slot.Icon.color=slot.Accent.color;
                 if(!plan.CanAdd(card.Id))continue;
@@ -450,20 +503,22 @@ namespace ProjectLC.Battle
                     if(best==null||next.Applied&&!best.Applied||next.Applied==best.Applied&&(next.ChainLength*1000+next.BonusDamage*10+next.HealthDamage>best.ChainLength*1000+best.BonusDamage*10+best.HealthDamage))best=next;
                 }
                 if(best==null||!best.Applied)continue;
-                slot.Combo.text=StrengthPreview(card,best,false);
+                slot.Combo.text=(best.ChainLength>1?$"다음 <b>{best.ChainLength}연계</b>"+(best.ChainBonusPercent>0?$" · +{best.ChainBonusPercent}%":""):"연계 시작")+"\n"+StrengthPreview(card,best,false);
                 bool linked=best.Sources.Count>0||IsBoosted(card,best);
                 slot.Combo.color=linked?Gold:Paper;slot.Outline.enabled=linked;slot.Outline.effectColor=Gold;
+                slot.SetChain(best.ChainLength,linked);
                 if(linked){slot.Accent.color=Gold;slot.Outline.effectDistance=Vector2.one*(1.5f+Mathf.Min(2f,best.BonusDamage*.12f+Mathf.Max(0,best.Power-card.Power)*.2f));slot.Icon.rectTransform.localScale=Vector3.one*(1+Mathf.Min(3,best.ChainLength)*.06f);}
                 slot.Icon.color=slot.Accent.color;
             }
         }
-        static bool IsBoosted(BattleCard card,BattleForecast.Step step)=>step.BonusDamage>0||step.Power>card.Power||step.Shield>card.Block||step.Counter>card.Counter;
+        static bool IsBoosted(BattleCard card,BattleForecast.Step step)=>step.BonusDamage>0||step.Power>card.Power||step.Shield>card.Block||step.Counter>card.Counter||step.Poison>card.Poison;
         static string StrengthPreview(BattleCard card,BattleForecast.Step step,bool compact)
         {
-            if(step.Damage>0)return NumberChange(compact?"":"피해",step.BaseDamage,step.Damage,compact);
-            if(step.Power>card.Power)return NumberChange("강화",card.Power,step.Power,compact);
-            if(step.Shield>card.Block)return NumberChange("보호막",card.Block,step.Shield,compact);
-            if(step.Counter>card.Counter)return NumberChange("반격",card.Counter,step.Counter,compact);
+            if(card.Poison>0)return NumberChange("독",card.Poison,step.Poison,compact);
+            if(card.Damage>0)return NumberChange(card.Target==CardTarget.AllEnemies?"총 피해":"피해",step.BaseDamage,step.Damage,compact);
+            if(card.Block>0)return NumberChange("보호막",card.Block,step.Shield,compact);
+            if(card.Power>0)return NumberChange("강화",card.Power,step.Power,compact);
+            if(card.Counter>0)return NumberChange("반격",card.Counter,step.Counter,compact);
             if(step.Power>0)return NumberChange("강화",card.Power,step.Power,compact);
             if(step.Shield>0)return NumberChange("보호막",card.Block,step.Shield,compact);
             if(step.Counter>0)return NumberChange("반격",card.Counter,step.Counter,compact);
@@ -471,8 +526,8 @@ namespace ProjectLC.Battle
         }
         static string NumberChange(string label,int before,int after,bool compact)
         {
-            if(after<=before)return compact?$"<size=15>{label}{after}</size>":$"{label} {after}";
-            return compact?$"<size=15>{label}{before} → {after}</size>\n<size=11>(+{after-before})</size>":$"{label} {before} → {after} (+{after-before})";
+            if(after<=before)return compact?$"{label} <b>{after}</b>":$"{label} {after}";
+            return compact?$"{label} <b>{after}</b>\n<size=14>{before} → {after} (+{after-before})</size>":$"{label} {before} → <b>{after}</b> (+{after-before})";
         }
         string TargetLabel(BattleCard card,int target)
         {
@@ -532,7 +587,7 @@ namespace ProjectLC.Battle
             OpenModal("플레이 방법", "세 명의 영웅, 하나의 행동력");
             SetOption(0, "01  카드 선택\n캐릭터를 선택하면 손패가 올라옵니다. 클릭하거나 큐로 드래그합니다.");
             SetOption(1, "02  행동력\n매 턴 6 회복합니다. 큐에 예약한 카드만큼 차감해 표시합니다.");
-            SetOption(2, "03  캐릭터 연계\n표식 다음 검·관통 사격, 취약 다음 공격으로 피해를 늘립니다.");
+            SetOption(2, "03  연계 강화\n큐의2~5번째 전투 효과가 +25·50·75·100% 강화됩니다. 표식·취약·강화도 함께 적용됩니다.");
             SetOption(3, "04  전투 진행\n턴 실행 시 큐 순서대로 행동한 뒤 적이 행동합니다. 큐 우클릭은 취소합니다.");
             SetOption(4, "05  조작\n1–3: 카드 선택 / Esc: 선택 취소·창 닫기");
         }

@@ -1,0 +1,7 @@
+{
+  "source":"Unity CLI failure transcription",
+  "entry":"BattleChainReview.Rules",
+  "failure":"Chain base damage combines once with power, mark and vulnerability; vanguard remains fixed",
+  "cause":"The review expected Vanguard shield 4; the existing BattlePassives definition is 3. Observed actual damage31, power0, shield3.",
+  "resolution":"Correct the expected fixed passive to 3. Production damage and passive rules already match the definition."
+}

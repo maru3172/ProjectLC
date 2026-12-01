@@ -143,25 +143,25 @@ namespace ProjectLC.Editor
             var cost=Label("Cost",face.transform,"1",27,Text,18,18,44,44,true,TextAlignmentOptions.Center);
             var type=Label("CardType",face.transform,"연계 공격",14,Gold,14,94,278,26,false,TextAlignmentOptions.Center);
             var title=Label("CardName",face.transform,"가르는 검",23,Text,80,46,212,44,true);
-            var icon=Art("CardIcon",face.transform,BattleIllustration.IllustrationKind.Sword,BattleScreen.HeroColors[0],20,176,32,38);
-            var description=Label("CardDescription",face.transform,"피해 8\n표식 대상에게 추가 피해 6",16,Text,62,173,224,48,false,TextAlignmentOptions.Center);
-            Box("ComboStrip",face.transform,BattleScreen.Hex("17282D"),10,122,286,44);
-            var combo=Label("ComboPreview",face.transform,"",16,Gold,14,123,278,42,true,TextAlignmentOptions.Center);
+            var icon=Art("CardIcon",face.transform,BattleIllustration.IllustrationKind.Sword,BattleScreen.HeroColors[0],20,196,32,38);
+            var description=Label("CardDescription",face.transform,"피해 8\n표식 대상에게 추가 피해 6",16,Text,62,193,224,48,false,TextAlignmentOptions.Center);
+            Box("ComboStrip",face.transform,BattleScreen.Hex("17282D"),10,122,286,64);
+            var combo=Label("ComboPreview",face.transform,"",17,Gold,14,123,278,62,true,TextAlignmentOptions.Center);
             var exchange=Button("ExchangeButton",root,"교환 · 1",16,Muted,0,274,306,36,BattleScreen.Hex("18292E"));
             Remove(face.transform,"CardShortcut");
             return new BattleScreen.CardView{Root=root.gameObject,Play=button,Exchange=exchange,Name=title,Cost=cost,Type=type,Description=description,Accent=accent,Outline=outline,Icon=icon,Input=input,Combo=combo};
         }
         static void Queue(RectTransform main,BattleScreen.Bindings b)
         {
-            var zone=Rect("ActionQueue",main,340,708,1240,150);b.QueueDropArea=zone;Layer(zone.gameObject,10,true);
+            var zone=Rect("ActionQueue",main,340,678,1240,180);b.QueueDropArea=zone;Layer(zone.gameObject,10,true);
             b.QueueCount=Label("QueueCaption",zone,"행동 큐   0 / 5",18,Gold,0,0,1240,30,true,TextAlignmentOptions.Center);
-            var viewport=Box("QueueViewport",zone,BattleScreen.Hex("172A30"),0,34,1240,114);viewport.raycastTarget=true;Get<RectMask2D>(viewport.gameObject);
-            var content=Rect("QueueContent",viewport.transform,0,0,1240,114);b.QueueContent=content;
+            var viewport=Box("QueueViewport",zone,BattleScreen.Hex("172A30"),0,34,1240,144);viewport.raycastTarget=true;Get<RectMask2D>(viewport.gameObject);
+            var content=Rect("QueueContent",viewport.transform,0,0,1240,144);b.QueueContent=content;
             var scroll=Get<ScrollRect>(viewport.gameObject);scroll.viewport=viewport.rectTransform;scroll.content=content;scroll.horizontal=true;scroll.vertical=false;scroll.movementType=ScrollRect.MovementType.Clamped;scroll.scrollSensitivity=40;b.QueueScroll=scroll;
             b.QueueCards=new BattleScreen.QueueView[BattlePlan.MaxQueuedCards];
             for(int i=0;i<b.QueueCards.Length;i++)
             {
-                var button=Button("QueuedCard"+(i+1),content,"",16,Text,i*248,0,232,110,BattleScreen.Hex("294249"));
+                var button=Button("QueuedCard"+(i+1),content,"",16,Text,i*248,0,232,140,BattleScreen.Hex("294249"));
                 button.transition=Selectable.Transition.None;
                 var redundant=button.transform.Find("Label");if(redundant!=null)Undo.DestroyObjectImmediate(redundant.gameObject);
                 var cost=Label("QueueCost",button.transform,"01",20,Gold,8,4,44,36,true);
@@ -169,7 +169,7 @@ namespace ProjectLC.Editor
                 var target=Label("QueueTarget",button.transform,"→ 안개 늑대",16,Muted,12,37,212,24);
                 var accent=Box("QueueAccent",button.transform,Gold,0,0,232,3);
                 Box("ComboDivider",button.transform,Border,12,64,208,1);
-                var combo=Label("QueueCombo",button.transform,"",21,Gold,126,67,94,38,true,TextAlignmentOptions.Right);
+                var combo=Label("QueueCombo",button.transform,"",21,Gold,110,68,112,64,true,TextAlignmentOptions.Right);
                 var rail=Box("ChainRail",button.transform,Gold,23,84,88,2);rail.enabled=false;
                 var pips=new BattleIllustration[BattlePlan.MaxQueuedCards];
                 for(int pip=0;pip<pips.Length;pip++){pips[pip]=Art("ChainPip"+pip,button.transform,BattleIllustration.IllustrationKind.Star,Gold,14+pip*22,76,18,18);pips[pip].gameObject.SetActive(false);}

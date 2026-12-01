@@ -10,7 +10,7 @@ namespace ProjectLC.Battle
         public sealed class Step
         {
             public bool Applied;
-            public int Damage, BaseDamage, HealthDamage, BonusDamage, Kills, Shield, Power, Counter, Target;
+            public int Damage, BaseDamage, HealthDamage, BonusDamage, Kills, Shield, Power, Counter, Poison, Target, ChainBonusPercent;
             public string Combo = "", Warning = "", Passive = "";
             public readonly List<int> Sources = new List<int>();
             public readonly List<int> Consumers = new List<int>();
@@ -35,7 +35,7 @@ namespace ProjectLC.Battle
                 var step=Steps[i];var item=cards[i];var card=copy.ResolveCard(item.CardId);
                 if(card==null){step.Warning="카드 없음";continue;}
                 step.Target=BattlePlan.ResolveTarget(copy,item);
-                if(!copy.Play(item.CardId,step.Target))
+                if(!copy.Play(item.CardId,step.Target,chainLength+1))
                 {
                     if(copy.Phase==BattlePhase.Reward)UnusedCardCost+=card.Cost;
                     step.Warning=copy.Phase!=BattlePhase.Player?"전투 종료 후 미실행":"실행 불가 · 대상 확인";
@@ -51,6 +51,8 @@ namespace ProjectLC.Battle
                     step.Shield=Math.Max(step.Shield,action.Shield);
                     step.Power=Math.Max(step.Power,action.AppliedPower);
                     step.Counter=Math.Max(step.Counter,action.AppliedCounter);
+                    step.Poison=Math.Max(step.Poison,action.AppliedPoison);
+                    step.ChainBonusPercent=Math.Max(step.ChainBonusPercent,action.ChainBonusPercent);
                     step.BaseDamage+=action.AttackDamage-action.BonusDamage;
                     step.Damage+=action.AttackDamage;step.BonusDamage+=action.BonusDamage;
                     if(action.EnemyTarget){step.HealthDamage+=action.Damage;if(action.HealthAfter==0)step.Kills++;}

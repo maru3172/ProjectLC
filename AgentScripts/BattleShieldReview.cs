@@ -10,7 +10,7 @@ using UnityEngine;
 
 public static class BattleShieldReview
 {
-    const string Output = "Docs/WorkLogs/Evidence/2026-11-30_보호막/run-02";
+    const string Output = "Docs/WorkLogs/Evidence/2026-12-01_연계강화/shield-regression";
     static int checks;
     static void Check(bool valid,string message) { if(!valid)throw new InvalidOperationException(message);checks++; }
     static async Task Until(Func<bool> condition)
