@@ -15,7 +15,8 @@ namespace ProjectLC.Battle
         public BattleEffect Effect;
         public string Name, Status, Combo, PassiveName, PassiveText;
         public bool AppliedMark, UsedMark;
-        public int AppliedPower, AppliedCounter;
+        public bool OtherBuffAfter, DebuffAfter;
+        public int AppliedPower, AppliedCounter, AppliedVulnerable, AppliedPoison;
     }
     public sealed class BattleUnit
     {
@@ -269,28 +270,35 @@ namespace ProjectLC.Battle
                 {counter+=passive.Amount;passiveName=passive.Name;passiveText="반격 +"+passive.Amount;}
                 t.Block+=block;t.Counter+=counter;t.Power+=power;
                 bool enemyTarget=c.Target==CardTarget.Enemy||c.Target==CardTarget.AllEnemies;
-                actions.Add(new BattleAction {
+                AddAction(new BattleAction {
                     ActorIndex=c.Hero,TargetIndex=Array.IndexOf(enemyTarget?Enemies:Heroes,t),EnemyTarget=enemyTarget,
                     Damage=Math.Max(0,healthBefore-t.Health),Absorbed=Math.Max(0,blockBefore-t.Block+block),
                     Shield=block,HealthAfter=t.Health,BlockAfter=t.Block,AttackDamage=attackDamage,BonusDamage=bonusDamage,
                     Combo=string.Join(" + ",combo),AppliedMark=appliedMark,UsedMark=usedMark,AppliedPower=power,AppliedCounter=counter,
+                    AppliedVulnerable=c.Vulnerable,AppliedPoison=c.Poison,
                     PassiveName=passiveName,PassiveText=passiveText,
                     Effect=c.Block>0?BattleEffect.Shield:power>0||counter>0?BattleEffect.Buff:c.Energy>0?BattleEffect.Energy
                         :(c.IsCommon?actor.Archetype:c.Archetype)==0?BattleEffect.Slash:(c.IsCommon?actor.Archetype:c.Archetype)==1?BattleEffect.Arrow:BattleEffect.Magic,
                     Name=c.Name,Status=power>0?"공격 강화 +"+power:counter>0?"반격 "+counter:appliedMark?"표식":c.Vulnerable>0?"취약 "+c.Vulnerable:c.Poison>0?"독 "+c.Poison:c.Energy>0?"행동력 +"+c.Energy:null
-                });
+                },t);
             }
             if(vanguardTriggered)
             {
                 actor.Block+=passive.Amount;
-                actions.Add(new BattleAction{ActorIndex=c.Hero,TargetIndex=c.Hero,Shield=passive.Amount,
+                AddAction(new BattleAction{ActorIndex=c.Hero,TargetIndex=c.Hero,Shield=passive.Amount,
                     HealthAfter=actor.Health,BlockAfter=actor.Block,Effect=BattleEffect.Shield,
-                    Name=passive.Name,PassiveName=passive.Name,PassiveText="자신 보호막 +"+passive.Amount});
+                    Name=passive.Name,PassiveName=passive.Name,PassiveText="자신 보호막 +"+passive.Amount},actor);
             }
             foreach(var name in actions.Where(a=>a.PassiveName!=null).Select(a=>a.PassiveName).Distinct())Say(actor.Name+" · 패시브 · "+name);
             if(c.Damage>0)Heroes[c.Hero].Power=0;
             Energy = Math.Min(9, Energy + c.Energy);
             Say($"{Heroes[c.Hero].Name} · {c.Name}"); Check(); return true;
+        }
+        void AddAction(BattleAction action, BattleUnit target)
+        {
+            action.OtherBuffAfter = target.IsAlive && (target.Power > 0 || target.Counter > 0);
+            action.DebuffAfter = target.IsAlive && (target.Marked || target.Vulnerable > 0 || target.Poison > 0);
+            actions.Add(action);
         }
         static void Hit(BattleUnit unit, int damage)
         {
@@ -309,8 +317,8 @@ namespace ProjectLC.Battle
             foreach (var e in Enemies.Where(e => e.IsAlive && e.Poison > 0))
             {
                 int before = e.Health; e.Health = Math.Max(0, e.Health - e.Poison); e.Poison--;
-                actions.Add(new BattleAction { ActorIndex = -1, EnemyTarget = true, TargetIndex = Array.IndexOf(Enemies,e),
-                    Damage = before - e.Health, HealthAfter = e.Health, BlockAfter = e.Block, Effect = BattleEffect.Poison, Name = "독" });
+                AddAction(new BattleAction { ActorIndex = -1, EnemyTarget = true, TargetIndex = Array.IndexOf(Enemies,e),
+                    Damage = before - e.Health, HealthAfter = e.Health, BlockAfter = e.Block, Effect = BattleEffect.Poison, Name = "독" },e);
             }
             Check(); if (Phase != BattlePhase.Enemy) return true;
             foreach (var e in Enemies.Where(e => e.IsAlive))
@@ -326,14 +334,14 @@ namespace ProjectLC.Battle
                     int damage = e.AttacksAll ? (int)Math.Ceiling(e.Attack * .65) : e.Attack;
                     int before = h.Health, blockBefore = h.Block;
                     Hit(h, damage); Say($"{e.Name} → {h.Name} · 피해 {before - h.Health}");
-                    actions.Add(new BattleAction { EnemyActor = true, ActorIndex = Array.IndexOf(Enemies,e), TargetIndex = Array.IndexOf(Heroes,h),
+                    AddAction(new BattleAction { EnemyActor = true, ActorIndex = Array.IndexOf(Enemies,e), TargetIndex = Array.IndexOf(Heroes,h),
                         Damage = before - h.Health, Absorbed = blockBefore - h.Block, HealthAfter = h.Health, BlockAfter = h.Block,
-                        Effect = e.Role == "wraith" ? BattleEffect.Magic : BattleEffect.Slash, Name = e.AttacksAll ? "전체 공격" : "공격" });
+                        Effect = e.Role == "wraith" ? BattleEffect.Magic : BattleEffect.Slash, Name = e.AttacksAll ? "전체 공격" : "공격" },h);
                     if (h.Counter > 0 && h.IsAlive)
                     {
-                        int enemyBefore = e.Health; Hit(e, h.Counter);
-                        actions.Add(new BattleAction { ActorIndex = Array.IndexOf(Heroes,h), EnemyTarget = true, TargetIndex = Array.IndexOf(Enemies,e),
-                            Damage = enemyBefore - e.Health, HealthAfter = e.Health, BlockAfter = e.Block, Effect = BattleEffect.Counter, Name = "반격" });
+                        int enemyBefore = e.Health, enemyBlockBefore = e.Block; Hit(e, h.Counter);
+                        AddAction(new BattleAction { ActorIndex = Array.IndexOf(Heroes,h), EnemyTarget = true, TargetIndex = Array.IndexOf(Enemies,e),
+                            Damage = enemyBefore - e.Health, Absorbed = enemyBlockBefore - e.Block, HealthAfter = e.Health, BlockAfter = e.Block, Effect = BattleEffect.Counter, Name = "반격" },e);
                     }
                 }
                 e.Vulnerable = Math.Max(0, e.Vulnerable - 1);

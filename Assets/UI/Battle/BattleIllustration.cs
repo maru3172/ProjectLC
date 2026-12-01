@@ -8,7 +8,7 @@ namespace ProjectLC.Battle
     [AddComponentMenu("ProjectLC/Battle/Battle Illustration")]
     public sealed class BattleIllustration : MaskableGraphic
     {
-        public enum IllustrationKind { Forest, Knight, Ranger, Mage, Wolf, Sentinel, Wraith, Sword, Bow, Star, Shield, Slash, Burst, Orb, Arrow, Check, Ring }
+        public enum IllustrationKind { Forest, Knight, Ranger, Mage, Wolf, Sentinel, Wraith, Sword, Bow, Star, Shield, Slash, Burst, Orb, Arrow, Check, Ring, Buff, Debuff, AuraGlow }
         [SerializeField] IllustrationKind kind;
         public IllustrationKind Kind { get => kind; set { kind = value; SetVerticesDirty(); } }
         VertexHelper mesh;
@@ -17,6 +17,19 @@ namespace ProjectLC.Battle
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear(); mesh = vh; bounds = rectTransform.rect;
+            if (kind == IllustrationKind.AuraGlow) { AuraGlow(); return; }
+            if (kind == IllustrationKind.Buff || kind == IllustrationKind.Debuff)
+            {
+                bool up = kind == IllustrationKind.Buff;
+                for (int i = 0; i < 2; i++)
+                {
+                    float edge = .23f + i * .28f, tip = edge + .25f;
+                    if (!up) { edge = 1 - edge; tip = 1 - tip; }
+                    Line(.22f, edge, .5f, tip, .09f, color);
+                    Line(.5f, tip, .78f, edge, .09f, color);
+                }
+                return;
+            }
             if (kind == IllustrationKind.Ring)
             {
                 for(int i=0;i<40;i++){float a=i*Mathf.PI/20,b=(i+1)*Mathf.PI/20;Line(.5f+Mathf.Cos(a)*.46f,.5f+Mathf.Sin(a)*.46f,.5f+Mathf.Cos(b)*.46f,.5f+Mathf.Sin(b)*.46f,.012f,color);}return;
@@ -69,6 +82,32 @@ namespace ProjectLC.Battle
                 Sword(.82f,.22f,.65f);
                 Poly(dark,.15f,.58f,.35f,.63f,.44f,.55f,.39f,.27f,.29f,.16f,.15f,.29f);
                 Line(.27f,.55f,.27f,.27f,.015f,color);
+            }
+        }
+        void AuraGlow()
+        {
+            const int segments = 32, bands = 8;
+            int start = mesh.currentVertCount;
+            Vertex(.5f, .5f, color);
+            for (int band = 1; band <= bands; band++)
+            {
+                float radius = (float)band / bands;
+                var tint = color; tint.a *= (1 - radius) * (1 - radius);
+                for (int i = 0; i <= segments; i++)
+                {
+                    float angle = i * Mathf.PI * 2 / segments;
+                    Vertex(.5f + Mathf.Cos(angle) * radius * .48f, .5f + Mathf.Sin(angle) * radius * .48f, tint);
+                }
+            }
+            for (int i = 0; i < segments; i++) mesh.AddTriangle(start, start + i + 1, start + i + 2);
+            for (int band = 1; band < bands; band++)
+            {
+                int inner = start + 1 + (band - 1) * (segments + 1), outer = inner + segments + 1;
+                for (int i = 0; i < segments; i++)
+                {
+                    mesh.AddTriangle(inner + i, outer + i, outer + i + 1);
+                    mesh.AddTriangle(inner + i, outer + i + 1, inner + i + 1);
+                }
             }
         }
         void Forest()

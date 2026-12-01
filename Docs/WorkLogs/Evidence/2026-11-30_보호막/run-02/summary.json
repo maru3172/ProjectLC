@@ -1,0 +1,10 @@
+{
+    "Assertions": 30,
+    "GuardAmount": 12,
+    "FullAbsorbed": 6,
+    "FullRemaining": 6,
+    "BreakAbsorbed": 5,
+    "BreakHealthDamage": 3,
+    "RepeatEdgeDifference": 0.0,
+    "RepeatColorDifference": 0.0
+}

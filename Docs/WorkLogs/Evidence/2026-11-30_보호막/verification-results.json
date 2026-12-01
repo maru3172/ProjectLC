@@ -1,0 +1,10 @@
+{
+  "source": "Unity CLI outputs transcribed by the implementation agent; runtime scripts wrote run-02/summary.json, status-regression/summary.json and PNGs directly",
+  "dateKst": "2026-11-30",
+  "compile": {"status":"completed","failed":false,"errors":[],"compilationFailed":false},
+  "shieldReview": {"passed":30,"compileMs":1638,"executeMs":29650,"guardAmount":12,"fullAbsorbed":6,"fullRemaining":6,"breakAbsorbed":5,"breakHealthDamage":3,"sequenceRemaining":[6,0],"repeatEdgeDifference":0,"repeatColorDifference":0},
+  "statusRegression": {"passed":21,"compileMs":192,"executeMs":38227,"buffGroupAlpha":0.8366649,"debuffGroupAlpha":0.8185687},
+  "rules": {"passed":24,"compileMs":1134,"executeMs":18},
+  "console": {"sinceCursor":36,"cursor":46,"sampledUtc":"2026-11-30T05:33:34.2557147Z","error":0,"warn":0,"compilationFailed":false},
+  "limitations": ["One corrected successful shield suite run; run-01 failed due to a test assumption", "Some cases inject initial battle state before real model actions and effect playback", "Repeated shield loss is presentation-only input", "No user recognition or preference measurement", "No hardware build or performance comparison"]
+}

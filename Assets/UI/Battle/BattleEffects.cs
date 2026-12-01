@@ -189,14 +189,22 @@ namespace ProjectLC.Battle
                 yield return Tween(combo?.3f-tier*.035f:.3f,t=> { if(projectile!=null) projectile.rectTransform.position=Vector3.Lerp(startPoint,targetPoint,Ease(t))+Vector3.up*(Mathf.Sin(t*Mathf.PI)*32); });
                 projectile.gameObject.SetActive(false);
             }
-            impact.Kind=melee?BattleIllustration.IllustrationKind.Slash:action.Effect==BattleEffect.Shield?BattleIllustration.IllustrationKind.Shield:BattleIllustration.IllustrationKind.Burst;
-            impact.color=tint;impact.rectTransform.position=targetPoint;impact.rectTransform.localRotation=Quaternion.identity;
+            bool defended=action.Absorbed>0;
+            Color impactTint=defended?BattleScreen.Gold:tint;
+            impact.Kind=defended||action.Effect==BattleEffect.Shield?BattleIllustration.IllustrationKind.Shield:melee?BattleIllustration.IllustrationKind.Slash:BattleIllustration.IllustrationKind.Burst;
+            impact.color=impactTint;impact.rectTransform.position=targetPoint;impact.rectTransform.localRotation=Quaternion.identity;
             impact.rectTransform.sizeDelta=Vector2.one*140*(combo?1+tier*impactGrowthPerLevel:1);impact.gameObject.SetActive(true);
-            string value=action.Damage>0?"−"+action.Damage:action.Shield>0?"+"+action.Shield:"";
-            floatingValue.text=value;floatingValue.color=tint;floatingValue.rectTransform.position=targetPoint+Vector3.up*95;
+            string value=defended?"<size=28>방어 "+action.Absorbed+"</size>"+(action.Damage>0?"\n<color=#"+ColorUtility.ToHtmlStringRGB(tint)+">−"+action.Damage+"</color>":"")
+                :action.Damage>0?"−"+action.Damage:action.Shield>0?"+"+action.Shield:"";
+            floatingValue.text=value;floatingValue.color=impactTint;floatingValue.rectTransform.position=targetPoint+Vector3.up*95;
             floatingValue.gameObject.SetActive(value.Length>0);floatingGroup.alpha=1;
             target.Health.text=$"{action.HealthAfter}<size=16> / {maximum}</size>";
-            float oldFill=target.HealthFill.anchorMax.x;float endFill=(float)action.HealthAfter/maximum;
+            target.SetHealth((float)action.HealthAfter/maximum,true);
+            if(action.HealthAfter>0)target.SetShield(action.BlockAfter,maximum,true);else target.ClearShield();
+            target.SyncStatusAura(action.HealthAfter>0&&(action.BlockAfter>0||action.OtherBuffAfter),action.HealthAfter>0&&action.DebuffAfter);
+            if(action.HealthAfter>0)target.ShowStatusAura(action.Shield>0||action.AppliedPower>0||action.AppliedCounter>0,
+                action.AppliedMark||action.AppliedVulnerable>0||action.AppliedPoison>0);
+            else target.ClearStatusAura();
             target.Status.text=action.BlockAfter>0?"보호막 "+action.BlockAfter:"";
             IsComboImpact=combo;
             if(combo)
@@ -225,10 +233,9 @@ namespace ProjectLC.Battle
                     }
                     if(comboFlash!=null)comboFlash.color=new Color(BattleScreen.Gold.r,BattleScreen.Gold.g,BattleScreen.Gold.b,(1-t)*(1-t)*Mathf.Min(.13f,tier*.035f));
                 }
-                if(victim!=null) victim.localPosition=targetHome+(action.Damage>0?Vector3.right*Mathf.Sin(t*Mathf.PI*(combo?8:6))*(1-t)*(combo?10+tier*4:10):Vector3.zero);
-                if(target.Illustration!=null) target.Illustration.color=Color.Lerp(targetColor,Color.white,Mathf.Sin(t*Mathf.PI)*.8f);
-                if(target.HealthFill!=null) { target.HealthFill.anchorMax=new Vector2(Mathf.Lerp(oldFill,endFill,Ease(t)),1);target.HealthFill.offsetMax=Vector2.zero; }
-                if(impact!=null) { impact.rectTransform.localScale=Vector3.one*Mathf.Lerp(.7f,1.4f,t);impact.color=new Color(tint.r,tint.g,tint.b,1-t); }
+                if(victim!=null) victim.localPosition=targetHome+((action.Damage>0||defended)?Vector3.right*Mathf.Sin(t*Mathf.PI*(combo?8:6))*(1-t)*(defended&&action.Damage==0?4:combo?10+tier*4:10):Vector3.zero);
+                if(target.Illustration!=null) target.Illustration.color=Color.Lerp(targetColor,defended?BattleScreen.Gold:Color.white,Mathf.Sin(t*Mathf.PI)*(defended?.45f:.8f));
+                if(impact!=null) { impact.rectTransform.localScale=Vector3.one*Mathf.Lerp(defended?1:.7f,defended?1.18f:1.4f,t);impact.color=new Color(impactTint.r,impactTint.g,impactTint.b,1-t); }
                 if(floatingValue!=null) floatingValue.rectTransform.position=targetPoint+Vector3.up*(95+35*t);
             });
             HideComboVfx();

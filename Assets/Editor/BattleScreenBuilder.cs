@@ -109,6 +109,8 @@ namespace ProjectLC.Editor
             var label=Label("UnitName",hit.transform,title,23,Text,0,341,210,38,true,TextAlignmentOptions.Center);
             var track=Box("HealthTrack",hit.transform,BattleScreen.Hex("293B3D"),15,386,180,4);
             var fill=Box("HealthFill",track.transform,accent,0,0,180,4).rectTransform;Stretch(fill);
+            BattleHealthBar.Attach(fill);
+            BattleShieldBar.Attach(fill);
             var hp=Label("HealthValue",hit.transform,"42<size=16> / 42</size>",21,Text,15,393,180,40,false,TextAlignmentOptions.Center);
             var status=Label("StatusLabel",hit.transform,"",15,Gold,-8,433,226,30,false,TextAlignmentOptions.Center);
             return new BattleScreen.UnitView{Button=button,Name=label,Health=hp,Status=status,Intent=intent,HealthFill=fill,Group=group,Selection=selection,Illustration=illustration};

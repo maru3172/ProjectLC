@@ -1,0 +1,12 @@
+{
+  "status": "timeout",
+  "source": "Unity CLI error output transcription",
+  "entry": "BattleShieldReview.Run",
+  "location": "AgentScripts/BattleShieldReview.cs:55",
+  "error": "TimeoutException: Shield review condition timed out.",
+  "incorrectTestAssumption": "Guard grants 14 shield",
+  "confirmedActual": "Guard grants 12; a different support card grants 14",
+  "evidence": "BattleState guard definition block:12; direct seeded Play guard returned BlockAfter:12, OtherBuffAfter:false, DebuffAfter:false",
+  "resolution": "Correct the test to wait for 12 and expect 6 after absorbing 6; no card balance change",
+  "console": {"errors":0,"warnings":0,"cursor":36}
+}

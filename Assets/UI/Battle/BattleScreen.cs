@@ -21,6 +21,38 @@ namespace ProjectLC.Battle
             public CanvasGroup Group;
             public UnityEngine.UI.Image Selection;
             public BattleIllustration Illustration;
+            BattleHealthBar healthBar;
+            BattleShieldBar shieldBar;
+            BattleStatusAura statusAura;
+            public void SetHealth(float value, bool animateDamage = false)
+            {
+                if (healthBar == null) healthBar = BattleHealthBar.Attach(HealthFill);
+                if (healthBar != null) healthBar.SetValue(value, animateDamage);
+            }
+            public void ClearHealthTrail() { if (healthBar != null) healthBar.ClearTrail(); }
+            public void SetShield(int amount,int maximum,bool animateLoss=false)
+            {
+                if(shieldBar==null)shieldBar=BattleShieldBar.Attach(HealthFill);
+                shieldBar.SetValue(amount,maximum,animateLoss);
+            }
+            public void ClearShield() { if(shieldBar!=null)shieldBar.Clear(); }
+            public void ShowStatusAura(bool buff,bool debuff)
+            {
+                if(!buff&&!debuff)return;
+                if(statusAura==null)statusAura=BattleStatusAura.Attach(Illustration.rectTransform);
+                statusAura.Apply(buff,debuff);
+            }
+            public void SyncStatusAura(BattleUnit unit)
+            {
+                SyncStatusAura(unit.IsAlive&&(unit.Power>0||unit.Block>0||unit.Counter>0),
+                    unit.IsAlive&&(unit.Marked||unit.Vulnerable>0||unit.Poison>0));
+            }
+            public void SyncStatusAura(bool buff,bool debuff)
+            {
+                if(statusAura==null&&(buff||debuff))statusAura=BattleStatusAura.Attach(Illustration.rectTransform);
+                if(statusAura!=null)statusAura.Synchronize(buff,debuff);
+            }
+            public void ClearStatusAura() { if(statusAura!=null)statusAura.Clear(); }
         }
         [Serializable] public sealed class CardView
         {
@@ -295,7 +327,7 @@ namespace ProjectLC.Battle
                 while(Time.realtimeSinceStartupAsDouble<until)yield return null;
                 plan.Clear();state.NextWave();
             }
-            Render();
+            Render(syncHealth:true);
             if(state.Phase==BattlePhase.Player)yield return view.Effects.PlayTurnStart(view.Heroes,state);
         }
         void FinishSequence()
@@ -311,16 +343,24 @@ namespace ProjectLC.Battle
         void CancelResolution()
         {
             if(resolution!=null)StopCoroutine(resolution);resolution=null;IsPresenting=false;
+            if(view!=null)
+            {
+                if(view.Heroes!=null)foreach(var unit in view.Heroes){unit?.ClearHealthTrail();unit?.ClearShield();unit?.ClearStatusAura();}
+                if(view.Enemies!=null)foreach(var unit in view.Enemies){unit?.ClearHealthTrail();unit?.ClearShield();unit?.ClearStatusAura();}
+            }
             if(view!=null) {if(view.Effects!=null)view.Effects.Cancel();if(view.MainContent!=null){view.MainContent.interactable=true;view.MainContent.blocksRaycasts=true;}}
             pendingCard=null;retargeting=false;draggingCard=false;
             if(view!=null&&view.AimArrow!=null)view.AimArrow.gameObject.SetActive(false);
             if(plan!=null)plan.Clear();
         }
-        public void Render(bool updateHand=true)
+        public void Render(bool updateHand=true,bool syncHealth=false)
         {
             if(state==null||view==null||view.EndTurn==null||view.HandTray==null)return;
             view.Wave.text=BattleState.WaveNames[state.Wave];view.Turn.text=$"TURN  {state.Turn:00}";
             view.Energy.text=$"<size=42>{Math.Max(0,plan.AvailableEnergy)}</size><size=20> / 9</size>";
+            // Rules resolve ahead of playback. Only impact actions may advance unit HP while presenting.
+            if(!IsPresenting||syncHealth)
+            {
             for(int i=0;i<3;i++) {RenderUnit(view.Heroes[i],state.Heroes[i],false,i);view.RouteNodes[i].color=i<=state.Wave?Gold:Hex("3B4949");}
             for(int i=0;i<view.Enemies.Length;i++)
             {
@@ -328,6 +368,7 @@ namespace ProjectLC.Battle
                 if(i>=state.Enemies.Length)continue;
                 ((RectTransform)view.Enemies[i].Button.transform.parent).anchoredPosition=new Vector2(state.Enemies.Length==2?1130+i*290:1070+i*240,-70);
                 RenderUnit(view.Enemies[i],state.Enemies[i],true,i);
+            }
             }
             if(updateHand)
             {
@@ -440,11 +481,13 @@ namespace ProjectLC.Battle
         void RenderUnit(UnitView v,BattleUnit unit,bool enemy,int index)
         {
             v.Name.text=unit.Name;v.Health.text=$"{unit.Health}<size=16> / {unit.MaxHealth}</size>";
-            v.HealthFill.anchorMax=new Vector2((float)unit.Health/unit.MaxHealth,1);v.HealthFill.offsetMax=Vector2.zero;
+            v.SetHealth((float)unit.Health/unit.MaxHealth);
+            v.SetShield(unit.IsAlive?unit.Block:0,unit.MaxHealth);
             string status=!unit.IsAlive?"전투 불능":unit.Block>0?$"보호막 {unit.Block}":enemy?"":unit.CombatRole;
             if(unit.Counter>0)status+=$"  반격 {unit.Counter}";
             if(unit.Marked)status+="  표식";if(unit.Vulnerable>0)status+=$"  취약 {unit.Vulnerable}";if(unit.Poison>0)status+=$"  독 {unit.Poison}";
             v.Status.text=status.Trim();v.Group.alpha=unit.IsAlive?1:.35f;
+            v.SyncStatusAura(unit);
             if(!enemy){v.Intent.text="";v.Illustration.Kind=unit.Archetype==0?BattleIllustration.IllustrationKind.Knight:unit.Archetype==1?BattleIllustration.IllustrationKind.Ranger:BattleIllustration.IllustrationKind.Mage;v.Illustration.color=Hex(unit.ColorHex);}
             if(enemy)
             {
