@@ -61,7 +61,7 @@ namespace ProjectLC.Preparation
         void FillTile(CardTile tile,BattleCard card,BattleCharacter character,int index)
         {
             tile.Name.text=card.Name;tile.Cost.text=card.Cost.ToString();tile.Description.text=card.Description.Replace('\n',' ');
-            tile.Category.text=card.IsCommon?"공용 카드":"직업 카드";tile.Accent.color=card.IsCommon?BattleScreen.Gold:BattleScreen.Hex(character.Color);
+            tile.Category.text=(card.IsCommon?"공용 · ":"")+card.ChainRoleLabel;tile.Category.color=tile.Name.color=card.StartsChain?BattleChainFrame.StarterTint:BattleScreen.Gold;tile.Accent.color=card.IsCommon?BattleScreen.Gold:BattleScreen.Hex(character.Color);
             tile.Icon.Kind=BattleScreen.IconFor(card);tile.Icon.color=tile.Accent.color;tile.Group.alpha=index>=0&&index==draggedDeckIndex&&IsCardDragging?.35f:1;
             tile.Input.Configure(this,card.Id,index);
         }

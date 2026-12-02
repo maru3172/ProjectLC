@@ -6,6 +6,7 @@ namespace ProjectLC.Battle
 {
     public enum BattlePhase { Player, Enemy, Reward, Victory, Defeat }
     public enum CardTarget { Enemy, Ally, Self, AllEnemies, AllAllies }
+    public enum CardChainRole { FollowUp, Starter }
 
     public enum BattleEffect { Slash, Arrow, Magic, Shield, Buff, Poison, Counter, Energy }
     public sealed class BattleAction
@@ -17,7 +18,9 @@ namespace ProjectLC.Battle
         public bool AppliedMark, UsedMark;
         public bool OtherBuffAfter, DebuffAfter;
         public int AppliedPower, AppliedCounter, AppliedVulnerable, AppliedPoison;
-        public int ChainLength, ChainBonusPercent;
+        public int ChainLength;
+        public float ChainBonusPercent;
+        public bool ChainStarter, CommonCard;
     }
     public sealed class BattleUnit
     {
@@ -41,6 +44,9 @@ namespace ProjectLC.Battle
         public BattleCard ForOwner(int owner,string instanceId){var card=(BattleCard)MemberwiseClone();card.Hero=owner;card.Id=instanceId;return card;}
         public int Hero, Cost, Damage, Block, Power, Energy, Vulnerable, Poison, Counter;
         public bool Mark;
+        public CardChainRole ChainRole;
+        public bool StartsChain => ChainRole==CardChainRole.Starter;
+        public string ChainRoleLabel => StartsChain?"연계 시작":"연계 카드";
         public CardTarget Target;
     }
 
@@ -55,19 +61,19 @@ namespace ProjectLC.Battle
         {
             Card("brace", "방어 준비", -1, 1, "수호", CardTarget.Self, "자신에게 보호막 6", block: 6),
             Card("assist", "방호 지원", -1, 1, "수호", CardTarget.Ally, "아군 하나에게 보호막 5", block: 5),
-            Card("encourage", "전술 지시", -1, 1, "강화", CardTarget.Ally, "아군의 다음 공격 피해 +2", power: 2),
-            Card("concentrate", "집중", -1, 0, "자원", CardTarget.Self, "행동력 1 획득", energy: 1),
+            Card("encourage", "전술 지시", -1, 1, "강화", CardTarget.Ally, "아군의 다음 공격 피해 +2", power: 2, starts: true),
+            Card("concentrate", "집중", -1, 0, "자원", CardTarget.Self, "행동력 1 획득", energy: 1, starts: true),
             Card("slash", "가르는 검", 0, 1, "공격", CardTarget.Enemy, "피해 8\n표식 대상에게 추가 피해 6", damage: 8),
-            Card("break", "갑옷 부수기", 0, 2, "약화", CardTarget.Enemy, "피해 6 · 취약 2\n받는 공격 피해 50% 증가", damage: 6, vulnerable: 2),
+            Card("break", "갑옷 부수기", 0, 2, "약화", CardTarget.Enemy, "피해 6 · 취약 2\n받는 공격 피해 50% 증가", damage: 6, vulnerable: 2, starts: true),
             Card("guard", "수호의 맹세", 0, 1, "수호", CardTarget.Ally, "아군 하나에게\n방어도 12 부여", block: 12),
             Card("cleave", "폭풍 베기", 0, 3, "광역", CardTarget.AllEnemies, "모든 적에게 피해 10\n표식 대상에게 추가 피해 6", damage: 10),
             Card("counter", "반격 태세", 0, 2, "반격", CardTarget.Self, "자신 방어도 10\n피격 후 생존 시 반격 8", block: 10, counter: 8),
             Card("strike", "집중 베기", 0, 2, "공격", CardTarget.Enemy, "피해 14", damage: 14),
             Card("fortify", "철벽 수비", 0, 2, "수호", CardTarget.Self, "자신에게 방어도 20", block: 20),
             Card("thrust", "찌르기", 0, 1, "공격", CardTarget.Enemy, "피해 6", damage: 6),
-            Card("recover", "호흡 가다듬기", 0, 0, "수호", CardTarget.Self, "자신에게 보호막 5", block: 5),
+            Card("recover", "호흡 가다듬기", 0, 0, "수호", CardTarget.Self, "자신에게 보호막 5", block: 5, starts: true),
             Card("rally", "전열 정비", 0, 2, "수호", CardTarget.AllAllies, "모든 아군 방어도 7", block: 7),
-            Card("mark", "사냥의 표식", 1, 1, "준비", CardTarget.Enemy, "피해 3 · 표식 부여\n검과 관통 사격 강화", damage: 3, mark: true),
+            Card("mark", "사냥의 표식", 1, 1, "준비", CardTarget.Enemy, "피해 3 · 표식 부여\n검과 관통 사격 강화", damage: 3, mark: true, starts: true),
             Card("shot", "관통 사격", 1, 2, "공격", CardTarget.Enemy, "피해 11\n표식 대상에게 추가 피해 7", damage: 11),
             Card("poison", "맹독 화살", 1, 1, "지속", CardTarget.Enemy, "피해 3 · 독 5\n적 턴 시작 시 지속 피해", damage: 3, poison: 5),
             Card("volley", "화살비", 1, 2, "광역", CardTarget.AllEnemies, "모든 적에게\n피해 6", damage: 6),
@@ -76,11 +82,11 @@ namespace ProjectLC.Battle
             Card("venom", "독 안개", 1, 2, "지속", CardTarget.AllEnemies, "모든 적에게 독 3", poison: 3),
             Card("quickshot", "연속 사격", 1, 1, "공격", CardTarget.Enemy, "피해 7", damage: 7),
             Card("cover", "엄폐", 1, 1, "수호", CardTarget.Self, "자신에게 방어도 10", block: 10),
-            Card("weakpoint", "약점 포착", 1, 1, "약화", CardTarget.Enemy, "피해 2 · 취약 1", damage: 2, vulnerable: 1),
-            Card("spark", "별의 축복", 2, 1, "강화", CardTarget.Ally, "아군의 다음 공격 피해 +3", power: 3),
+            Card("weakpoint", "약점 포착", 1, 1, "약화", CardTarget.Enemy, "피해 2 · 취약 1", damage: 2, vulnerable: 1, starts: true),
+            Card("spark", "별의 축복", 2, 1, "강화", CardTarget.Ally, "아군의 다음 공격 피해 +3", power: 3, starts: true),
             Card("heal", "수호의 빛", 2, 2, "수호", CardTarget.Ally, "아군 하나에게 보호막 14", block: 14),
             Card("nova", "성운 수호", 2, 3, "수호", CardTarget.AllAllies, "모든 아군에게 보호막 13", block: 13),
-            Card("focus", "마력 순환", 2, 0, "자원", CardTarget.Self, "행동력 2 획득\n최대 행동력 9", energy: 2),
+            Card("focus", "마력 순환", 2, 0, "자원", CardTarget.Self, "행동력 2 획득\n최대 행동력 9", energy: 2, starts: true),
             Card("barrier", "별빛 장벽", 2, 2, "수호", CardTarget.AllAllies, "모든 아군에게 보호막 9", block: 9),
             Card("mend", "사기 진작", 2, 1, "강화", CardTarget.AllAllies, "모든 아군의 다음 공격 피해 +1", power: 1),
             Card("flare", "전의 고양", 2, 2, "강화", CardTarget.AllAllies, "모든 아군의 다음 공격 피해 +2", power: 2),
@@ -103,6 +109,7 @@ namespace ProjectLC.Battle
         public int Turn { get; private set; } = 1;
         public int Wave { get; private set; }
         public int Energy { get; private set; } = 6;
+        public int ChainLength { get; private set; }
         public BattlePhase Phase { get; private set; } = BattlePhase.Player;
 
         public BattleState(int? seed=null,BattleLoadout loadout=null)
@@ -130,7 +137,7 @@ namespace ProjectLC.Battle
             random = new Random(0);
             Heroes = source.Heroes.Select(CloneUnit).ToArray();
             Enemies = source.Enemies.Select(CloneUnit).ToArray();
-            Turn = source.Turn; Wave = source.Wave; Energy = source.Energy; Phase = source.Phase;
+            Turn = source.Turn; Wave = source.Wave; Energy = source.Energy; Phase = source.Phase; ChainLength=source.ChainLength;
             foreach (var pair in source.ownedCards) ownedCards.Add(pair.Key, pair.Value);
             for (int i = 0; i < Heroes.Length; i++) { decks[i].AddRange(source.decks[i]); Hands[i].AddRange(source.Hands[i]); }
             used.UnionWith(source.used); Log.AddRange(source.Log);
@@ -144,9 +151,9 @@ namespace ProjectLC.Battle
         internal BattleState CopyForPreview() => new BattleState(this);
         public static bool UsesMark(BattleCard card) => card.DefinitionId == "slash" || card.DefinitionId == "cleave" || card.DefinitionId == "shot";
         static BattleCard Card(string id, string name, int hero, int cost, string type, CardTarget target, string text,
-            int damage = 0, int block = 0, int power = 0, int energy = 0, int vulnerable = 0, int poison = 0, int counter = 0, bool mark = false)
+            int damage = 0, int block = 0, int power = 0, int energy = 0, int vulnerable = 0, int poison = 0, int counter = 0, bool mark = false, bool starts = false)
             => new BattleCard { Id = id, DefinitionId = id, Archetype = hero, Name = name, Hero = hero, Cost = cost, Type = type, Target = target, Description = text,
-                Damage = damage, Block = block, Power = power, Energy = energy, Vulnerable = vulnerable, Poison = poison, Counter = counter, Mark = mark };
+                Damage = damage, Block = block, Power = power, Energy = energy, Vulnerable = vulnerable, Poison = poison, Counter = counter, Mark = mark, ChainRole=starts?CardChainRole.Starter:CardChainRole.FollowUp };
         public static BattleCard FindCard(string id)
         {
             if(id==null)return null;int colon=id.IndexOf((char)58);
@@ -217,11 +224,10 @@ namespace ProjectLC.Battle
             Energy--; Hands[c.Hero][Hands[c.Hero].IndexOf(id)] = replacement;
             Say($"{Heroes[c.Hero].Name} · {c.Name} → {ResolveCard(replacement).Name}"); return true;
         }
-        public bool Play(string id, int target = 0, int chainLength = 1)
+        public bool Play(string id, int target = 0)
         {
             if (!CanPlay(id)) return false;
             var c = ResolveCard(id);
-            chainLength = BattleChain.Length(chainLength);
             BattleUnit[] targets;
             if (c.Target == CardTarget.Enemy || c.Target == CardTarget.Ally)
             {
@@ -231,6 +237,8 @@ namespace ProjectLC.Battle
             }
             else if (c.Target == CardTarget.Self) targets = new[] { Heroes[c.Hero] };
             else targets = (c.Target == CardTarget.AllEnemies ? Enemies : Heroes).Where(u => u.IsAlive).ToArray();
+            if(targets.Length==0)return false;
+            int chainLength=BattleChain.NextLength(ChainLength,c);ChainLength=chainLength;
             actions.Clear();
             Energy -= c.Cost; Hands[c.Hero].Remove(id); used.Add(id);
             var actor=Heroes[c.Hero]; var passive=BattlePassives.Get(actor.Passive);
@@ -238,8 +246,8 @@ namespace ProjectLC.Battle
             foreach (var t in targets)
             {
                 int healthBefore=t.Health,blockBefore=t.Block;
-                int attackDamage=0,bonusDamage=0,block=BattleChain.Scale(c.Block,chainLength),power=BattleChain.Scale(c.Power,chainLength),counter=BattleChain.Scale(c.Counter,chainLength);
-                int poison=BattleChain.Scale(c.Poison,chainLength);
+                int attackDamage=0,bonusDamage=0,block=BattleChain.Scale(c.Block,chainLength,c),power=BattleChain.Scale(c.Power,chainLength,c),counter=BattleChain.Scale(c.Counter,chainLength,c);
+                int poison=BattleChain.Scale(c.Poison,chainLength,c);
                 bool usedMark=false,appliedMark=c.Mark;
                 string passiveName=null,passiveText=null;
                 var combo=new List<string>();
@@ -247,7 +255,7 @@ namespace ProjectLC.Battle
                 if(c.Damage>0)
                 {
                     bool prepared=t.Marked||t.Vulnerable>0;
-                    int damage=BattleChain.Scale(c.Damage,chainLength)+actor.Power;
+                    int damage=BattleChain.Scale(c.Damage,chainLength,c)+actor.Power;
                     if(actor.Power>0)combo.Add("강화");
                     if(t.Marked&&UsesMark(c)){damage+=c.DefinitionId=="shot"?7:6;combo.Add("표식");usedMark=true;}
                     if(actor.Passive==BattlePassive.Precision&&t.Marked)
@@ -258,7 +266,7 @@ namespace ProjectLC.Battle
                     }
                     if(t.Vulnerable>0){damage=damage*3/2;combo.Add("취약");}
                     attackDamage=damage;bonusDamage=damage-c.Damage;Hit(t,damage);
-                    if(actor.Passive==BattlePassive.Vanguard&&prepared)vanguardTriggered=true;
+                    if(actor.Passive==BattlePassive.Vanguard&&prepared){vanguardTriggered=true;passiveName=passive.Name;passiveText="자신 보호막 +"+passive.Amount;}
                 }
                 t.Marked|=c.Mark;t.Vulnerable+=c.Vulnerable;t.Poison+=poison;
                 if(actor.Passive==BattlePassive.Trail&&!actor.PassiveUsed&&c.Damage>0&&c.Target==CardTarget.Enemy&&t.IsAlive&&!t.Marked)
@@ -280,7 +288,7 @@ namespace ProjectLC.Battle
                     Shield=block,HealthAfter=t.Health,BlockAfter=t.Block,AttackDamage=attackDamage,BonusDamage=bonusDamage,
                     Combo=string.Join(" + ",combo),AppliedMark=appliedMark,UsedMark=usedMark,AppliedPower=power,AppliedCounter=counter,
                     AppliedVulnerable=c.Vulnerable,AppliedPoison=poison,
-                    ChainLength=chainLength,ChainBonusPercent=BattleChain.Strengthens(c)?BattleChain.BonusPercent(chainLength):0,
+                    ChainLength=chainLength,ChainBonusPercent=BattleChain.Strengthens(c)?BattleChain.BonusPercent(chainLength,c):0,ChainStarter=c.StartsChain,CommonCard=c.IsCommon,
                     PassiveName=passiveName,PassiveText=passiveText,
                     Effect=c.Block>0?BattleEffect.Shield:power>0||counter>0?BattleEffect.Buff:c.Energy>0?BattleEffect.Energy
                         :(c.IsCommon?actor.Archetype:c.Archetype)==0?BattleEffect.Slash:(c.IsCommon?actor.Archetype:c.Archetype)==1?BattleEffect.Arrow:BattleEffect.Magic,
@@ -291,7 +299,7 @@ namespace ProjectLC.Battle
             {
                 actor.Block+=passive.Amount;
                 AddAction(new BattleAction{ActorIndex=c.Hero,TargetIndex=c.Hero,Shield=passive.Amount,
-                    HealthAfter=actor.Health,BlockAfter=actor.Block,Effect=BattleEffect.Shield,ChainLength=chainLength,
+                    HealthAfter=actor.Health,BlockAfter=actor.Block,Effect=BattleEffect.Shield,ChainLength=chainLength,ChainStarter=c.StartsChain,CommonCard=c.IsCommon,
                     Name=passive.Name,PassiveName=passive.Name,PassiveText="자신 보호막 +"+passive.Amount},actor);
             }
             foreach(var name in actions.Where(a=>a.PassiveName!=null).Select(a=>a.PassiveName).Distinct())Say(actor.Name+" · 패시브 · "+name);
@@ -318,7 +326,7 @@ namespace ProjectLC.Battle
         public bool EndTurn()
         {
             if (Phase != BattlePhase.Player) return false;
-            actions.Clear(); Phase = BattlePhase.Enemy;
+            actions.Clear(); Phase = BattlePhase.Enemy; ChainLength=0;
             foreach (var e in Enemies.Where(e => e.IsAlive && e.Poison > 0))
             {
                 int before = e.Health; e.Health = Math.Max(0, e.Health - e.Poison); e.Poison--;
@@ -359,7 +367,7 @@ namespace ProjectLC.Battle
         public bool NextWave(int unusedCardCost = 0)
         {
             if (Phase != BattlePhase.Reward) return false;
-            actions.Clear(); Wave++; Turn++; Energy = 6 + Math.Min(3, Math.Max(0, unusedCardCost));
+            actions.Clear(); Wave++; Turn++; ChainLength=0; Energy = 6 + Math.Min(3, Math.Max(0, unusedCardCost));
             foreach (var h in Heroes) { h.Block = 0; h.Counter = 0; h.Power = 0; }
             Phase = BattlePhase.Player; Spawn(); Deal(); Say(WaveNames[Wave] + "에 진입했습니다."); return true;
         }

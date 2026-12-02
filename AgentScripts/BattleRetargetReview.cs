@@ -8,7 +8,7 @@ using UnityEngine;
 
 public static class BattleRetargetReview
 {
-    const string Output = "Docs/WorkLogs/Evidence/2026-12-01_연계강화/contrast-02/retarget-regression";
+    const string Output = "Docs/WorkLogs/Evidence/2026-12-02_연계역할/retarget-regression";
     static int checks;
     static void Check(bool valid,string message) { if(!valid)throw new InvalidOperationException(message);checks++; }
     static void Hand(BattleState state,int hero,params string[] cards)
@@ -60,13 +60,13 @@ public static class BattleRetargetReview
 
         s=Three();ChainState(s);var queue=Chain();var forecast=new BattleForecast(s,queue);
         Check(forecast.Steps.Select(x=>x.Target).SequenceEqual(new[]{2,1,0})&&forecast.Steps.All(x=>x.Applied),"Preview redirects successive kills from right to middle to left.");
-        Check(forecast.HealthDamage==23&&forecast.ChainLength==3,"Preview keeps three actions, their chain and twenty-three actual health damage.");
+        Check(forecast.HealthDamage==23&&forecast.ChainLength==3,"Regular cards redirect normally and advance by queue order to stage three.");
         Check(s.Enemies.Select(e=>e.Health).SequenceEqual(new[]{30,5,1})&&s.Energy==6,"Forecast does not mutate the live battle.");
         var actualTargets=new int[3];int appliedDamage=0;
         for(int i=0;i<queue.Length;i++)
         {
             int target=BattlePlan.ResolveTarget(s,queue[i]);
-            Check(s.Play(queue[i].CardId,target,i+1),"A redirected queued card still executes: "+i);
+            Check(s.Play(queue[i].CardId,target),"A redirected queued card still executes: "+i);
             var action=s.DrainActions().Single(a=>a.EnemyTarget);
             actualTargets[i]=action.TargetIndex;appliedDamage+=action.Damage;
         }
@@ -78,7 +78,7 @@ public static class BattleRetargetReview
         s=Three();s.Enemies[0].Health=s.Enemies[1].Health=0;s.Enemies[2].Health=1;
         Hand(s,0,"slash","thrust");var ending=new[]{new QueuedCard("slash",2),new QueuedCard("thrust",2)};
         forecast=new BattleForecast(s,ending);
-        Check(forecast.Steps[0].Applied&&!forecast.Steps[1].Applied&&forecast.Steps[1].RetainedAfterVictory&&forecast.Steps[1].Target==2&&forecast.Steps[1].ChainLength==2,"Actual preview stops after the last kill while the reserved target and visual chain remain.");
+        Check(forecast.Steps[0].Applied&&!forecast.Steps[1].Applied&&forecast.Steps[1].RetainedAfterVictory&&forecast.Steps[1].Target==2&&forecast.Steps[1].ChainLength==2,"Actual preview stops after the last kill while reservations retain their target and next stage.");
         Check(s.Play("slash",2)&&s.Phase==BattlePhase.Reward,"The actual last kill still ends the encounter.");
         int energy=s.Energy;
         Check(!s.Play("thrust",BattlePlan.ResolveTarget(s,ending[1]))&&s.Energy==energy&&s.Hands[0].Contains("thrust"),"No enemies means the unexecuted card is not consumed.");

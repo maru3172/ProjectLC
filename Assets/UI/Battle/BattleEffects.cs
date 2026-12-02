@@ -95,7 +95,7 @@ namespace ProjectLC.Battle
             var existing=transform.Find("ChainImpactCaption");
             var go=existing!=null?existing.gameObject:new GameObject("ChainImpactCaption",typeof(RectTransform),typeof(TextMeshProUGUI));
             var rect=(RectTransform)go.transform;rect.SetParent(transform,false);
-            rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one*.5f;rect.sizeDelta=new Vector2(320,90);rect.anchoredPosition=new Vector2(0,160);
+            rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one*.5f;rect.sizeDelta=new Vector2(460,150);rect.anchoredPosition=new Vector2(0,160);
             chainCaption=go.GetComponent<TextMeshProUGUI>();chainCaption.font=floatingValue.font;chainCaption.fontSharedMaterial=floatingValue.fontSharedMaterial;
             chainCaption.fontSize=34;chainCaption.fontStyle=FontStyles.Bold;chainCaption.alignment=TextAlignmentOptions.Center;chainCaption.raycastTarget=false;
             go.SetActive(false);
@@ -165,7 +165,7 @@ namespace ProjectLC.Battle
             foreach(var action in actions)
             {
                 if(action.Effect==BattleEffect.Counter&&counterChain>0)
-                {SetChainLength(counterChain+(++counterFollowups));comboTonePending=true;}
+                {SetChainLength(counterChain>0?counterChain+(++counterFollowups):0);comboTonePending=true;}
                 var targets=action.EnemyTarget?enemies:heroes;
                 if(action.TargetIndex<0||action.TargetIndex>=targets.Length) continue;
                 var target=targets[action.TargetIndex];
@@ -193,12 +193,13 @@ namespace ProjectLC.Battle
             bool combo=!action.EnemyActor&&action.ActorIndex>=0&&(ChainLength>1||action.BonusDamage>0||action.PassiveName!=null);
             int tier=combo?Mathf.Max(1,ComboLevel):0;
             int visualRank=BattleChain.Length(ChainLength);
+            Color? ownTint=action.ChainStarter?BattleChainFrame.StarterTint:(Color?)null;
             bool chainVfx=!action.EnemyActor&&action.ActorIndex>=0&&ChainLength>0;
             int waveCount=chainVfx?BattleChainFrame.OrbitCountFor(visualRank):0;
             int sparkCount=chainVfx?(visualRank-1)*3:0;
             if(floatingFontSize<=0)floatingFontSize=floatingValue.fontSize;
             floatingValue.fontSize=floatingFontSize*(1+tier*.14f);
-            if(combo)tint=Color.Lerp(tint,BattleChainFrame.TintFor(visualRank),(visualRank-1)*.25f);
+            if(chainVfx)tint=BattleChainFrame.TintFor(visualRank,ownTint);
             bool melee=action.Effect==BattleEffect.Slash||action.Effect==BattleEffect.Counter;
             if(source!=null)
             {
@@ -243,14 +244,17 @@ namespace ProjectLC.Battle
             if(combo)
             {
                 EnsureChainCaption();chainCaption.gameObject.SetActive(true);
-                chainCaption.text=(action.Effect==BattleEffect.Counter?"반격 ":"")+Mathf.Max(1,ChainLength)+"연계\n<size=20>"+(action.ChainBonusPercent>0?"전투 효과 +"+action.ChainBonusPercent+"%":action.PassiveName!=null?"패시브 발동":"연결")+"</size>";
-                chainCaption.fontSize=30+tier*3;chainCaption.color=BattleChainFrame.TintFor(visualRank);
+                bool passive=!string.IsNullOrEmpty(action.PassiveName);
+                chainCaption.text=(passive?"패시브 + ":"")+(ChainLength>0?(action.Effect==BattleEffect.Counter?"반격 ":"")+ChainLength+"연계":"효과 강화")
+                    +"\n<size=20>연계 위력"+(action.ChainBonusPercent>0?" +"+action.ChainBonusPercent.ToString("0.#")+"%":" · 기본")+"</size>"
+                    +(passive?"\n<size=17>패시브 효과 · "+action.PassiveName+"\n"+action.PassiveText+"</size>":"");
+                chainCaption.fontSize=30+tier*3;chainCaption.color=BattleChainFrame.TintFor(visualRank,ownTint);
                 chainCaption.rectTransform.anchoredPosition=new Vector2(0,160);
                 if(comboTonePending){PlayComboTone();comboTonePending=false;}
             }
             for(int i=0;i<comboWaves.Length;i++)comboWaves[i].gameObject.SetActive(i<waveCount);
             for(int i=0;i<comboSparks.Length;i++)comboSparks[i].gameObject.SetActive(i<sparkCount);
-            yield return Tween(combo?Mathf.Max(comboImpactDuration,.32f+tier*.035f):.24f,t=>
+            yield return Tween(combo?Mathf.Max(action.PassiveName!=null?.58f:comboImpactDuration,.32f+tier*.035f):.24f,t=>
             {
                 if(chainVfx)
                 {

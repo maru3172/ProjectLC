@@ -64,7 +64,7 @@ namespace ProjectLC.Battle
             public BattleIllustration Icon;
             public BattleCardInput Input;
             BattleChainFrame chainFrame;
-            public void SetChain(int length,bool boosted)
+            public void SetChain(int length,bool boosted,Color? ownTint=null)
             {
                 if(Combo!=null)
                 {
@@ -74,7 +74,7 @@ namespace ProjectLC.Battle
                     Icon.rectTransform.anchoredPosition=new Vector2(Icon.rectTransform.anchoredPosition.x,-196);
                 }
                 if(chainFrame==null)chainFrame=BattleChainFrame.Attach((RectTransform)Play.transform);
-                chainFrame.SetLevel(length,boosted);
+                chainFrame.SetLevel(length,boosted,ownTint);
             }
         }
         [Serializable] public sealed class QueueView
@@ -83,10 +83,10 @@ namespace ProjectLC.Battle
             public TMP_Text Name, Cost, Target, Combo, Link;
             TMP_Text chainLabel;
             BattleChainFrame chainFrame;
-            public void SetChain(int length,int percent,bool boosted,bool applied)
+            public void SetChain(int length,float percent,bool boosted,bool applied,bool starter=false,Color? ownTint=null)
             {
                 if(chainFrame==null)chainFrame=BattleChainFrame.Attach((RectTransform)Button.transform);
-                chainFrame.SetLevel(length,applied);
+                chainFrame.SetLevel(length,applied,starter?ownTint:null);
                 if(chainLabel==null)
                 {
                     var child=Button.transform.Find("ChainLevelLabel");
@@ -98,8 +98,9 @@ namespace ProjectLC.Battle
                     chainLabel.lineSpacing=-3;
                 }
                 chainLabel.gameObject.SetActive(applied);
-                chainLabel.color=length==1?Paper:BattleChainFrame.TintFor(length);
-                chainLabel.text=!applied?"":length==1?"연계 시작\n<size=14>1연계 · 기본</size>":length+"연계\n<size=14>"+(percent>0?"+"+percent+"% 강화":boosted?"상태 강화":"기본 효과")+"</size>";
+                chainLabel.color=BattleChainFrame.TintFor(length,starter?ownTint:null);
+                chainLabel.fontSize=starter&&length>1?18:20;
+                chainLabel.text=!applied?"":(starter?(length<=1?"연계 시작":"시작 "+length+"연계"):(length<=1?"연계 카드":length+"연계"))+"\n<size=14>"+(percent>0?"+"+percent.ToString("0.#")+"% 강화":length==1?"1연계 · 기본":"기본 효과")+"</size>";
                 if(Combo!=null)
                 {
                     var rect=Combo.rectTransform;rect.anchoredPosition=new Vector2(110,-68);rect.sizeDelta=new Vector2(112,64);
@@ -331,15 +332,13 @@ namespace ProjectLC.Battle
             while(handMotion!=null)yield return null;
             view.MainContent.interactable=false;
             var forecast=new BattleForecast(state,queued);
-            int chainLength=0;
             int i=0;
             for(;i<queued.Length&&state.Phase==BattlePhase.Player;i++)
             {
                 var item=queued[i];
                 if(i<view.QueueCards.Length){view.QueueCards[i].Outline.enabled=true;view.QueueCards[i].Outline.effectColor=Paper;}
-                if(state.Play(item.CardId,BattlePlan.ResolveTarget(state,item),chainLength+1))
+                if(state.Play(item.CardId,BattlePlan.ResolveTarget(state,item)))
                 {
-                    chainLength++;
                     var actions=state.DrainActions();
                     if(i<view.QueueCards.Length)view.QueueCards[i].Button.GetComponentInChildren<BattleChainFrame>()?.Pulse();
                     yield return view.Effects.PlayQueueLink(view.QueueCards,forecast.Steps[i],i);
@@ -420,7 +419,7 @@ namespace ProjectLC.Battle
             for(int i=0;i<view.Cards.Length;i++)
             {
                 var slot=view.Cards[i];slot.Root.SetActive(i<visibleCards.Count);if(i>=visibleCards.Count)continue;
-                var card=state.ResolveCard(visibleCards[i]);slot.Name.text=card.Name;slot.Cost.text=card.Cost.ToString();slot.Type.text=(card.IsCommon?"공용 카드":"직업 카드")+" · "+card.Type;slot.Description.text=card.Description;
+                var card=state.ResolveCard(visibleCards[i]);slot.Name.text=card.Name;slot.Cost.text=card.Cost.ToString();slot.Type.text=CardTypeLabel(card);slot.Description.text=card.Description;
                 slot.Accent.color=card.IsCommon?Gold:Hex(state.Heroes[card.Hero].ColorHex);slot.Icon.color=slot.Accent.color;slot.Icon.Kind=IconFor(card);
                 slot.Play.interactable=plan.CanAdd(card.Id);slot.Exchange.interactable=plan.CanExchange(card.Id);slot.Outline.enabled=false;
                 slot.Input.Configure(this,(RectTransform)slot.Root.transform,card.Id);
@@ -429,7 +428,7 @@ namespace ProjectLC.Battle
             }
             view.QueueDropArea.gameObject.SetActive(handVisible||plan.Cards.Count>0);
             var forecast=new BattleForecast(state,plan.Cards);
-            int highest=forecast.Steps.Count(s=>s.IsLinked),bonus=forecast.Steps.Select(s=>s.ChainBonusPercent).DefaultIfEmpty(0).Max();
+            int highest=forecast.Steps.Select(s=>s.ChainLength).DefaultIfEmpty(0).Max();float bonus=forecast.Steps.Select(s=>s.ChainBonusPercent).DefaultIfEmpty(0).Max();
             view.QueueCount.text=$"행동 큐  {plan.Cards.Count}/{BattlePlan.MaxQueuedCards}"+(highest>1?$"  ·  {highest}연계 준비"+(bonus>0?$"  ·  효과 최대 +{bonus}%":""):"");
             if(view.QueueDropArea.sizeDelta.y<180)
             {
@@ -456,10 +455,12 @@ namespace ProjectLC.Battle
                 if(i>=plan.Cards.Count){slot.SetChain(1,0,false,false);slot.Name.text="";slot.Target.text="";slot.Cost.text=(i+1).ToString("00");slot.Cost.color=Muted;slot.Accent.color=Hex("50696E");slot.Group.alpha=1;slot.Button.interactable=false;slot.Outline.enabled=true;slot.Outline.effectColor=Hex("354446");if(slot.Combo!=null)slot.Combo.text="";foreach(var pip in slot.ChainPips)if(pip!=null)pip.gameObject.SetActive(false);if(slot.ChainRail!=null)slot.ChainRail.enabled=false;if(slot.LinkGlow!=null)slot.LinkGlow.enabled=false;if(slot.Link!=null)slot.Link.text="";slot.Input.SetPose(new Vector2(i*248,0),0,true);continue;}
                 var item=plan.Cards[i];var card=state.ResolveCard(item.CardId);
                 var step=forecast.Steps[i];
-                slot.SetChain(step.ChainLength,step.ChainBonusPercent,step.ChainLength>1||IsBoosted(card,step),step.IsLinked);
-                slot.Name.text=card.Name;slot.Cost.text=(i+1).ToString("00");slot.Cost.color=Muted;slot.Accent.color=BattleChainFrame.TintFor(step.ChainLength);slot.Group.alpha=step.IsLinked?1:.5f;slot.Outline.enabled=true;
+                Color? ownTint=card.StartsChain?BattleChainFrame.StarterTint:(Color?)null;
+                var chainTint=BattleChainFrame.TintFor(step.ChainLength,ownTint);
+                slot.SetChain(step.ChainLength,step.ChainBonusPercent,step.ChainLength>1||IsBoosted(card,step),step.Visible,card.StartsChain,ownTint);
+                slot.Name.text=card.Name;slot.Name.color=card.StartsChain?BattleChainFrame.StarterTint:Gold;slot.Cost.text=(i+1).ToString("00");slot.Cost.color=Muted;slot.Accent.color=chainTint;slot.Group.alpha=step.Visible?1:.5f;slot.Outline.enabled=true;
                 slot.Outline.effectColor=i==focus?Color.Lerp(Hex("354446"),Paper,.35f):related.Contains(i)?Color.Lerp(Hex("354446"),Gold,.25f):Hex("354446");
-                if(slot.Combo!=null){slot.Combo.text=step.IsLinked?StrengthPreview(card,step,true):"";slot.Combo.color=BattleChainFrame.TintFor(step.ChainLength);}
+                if(slot.Combo!=null){slot.Combo.text=step.Visible?StrengthPreview(card,step,true):"";slot.Combo.color=chainTint;}
                 for(int pip=0;pip<slot.ChainPips.Length;pip++)
                 {
                     var graphic=slot.ChainPips[pip];if(graphic==null)continue;
@@ -468,7 +469,7 @@ namespace ProjectLC.Battle
                 }
                 if(slot.Link!=null)slot.Link.text="";
                 if(slot.ChainRail!=null)slot.ChainRail.enabled=false;
-                if(slot.LinkGlow!=null){slot.LinkGlow.enabled=i<forecast.Steps.Length-1&&forecast.Steps[i+1].Sources.Contains(i);var linkTint=BattleChainFrame.TintFor(step.ChainLength);linkTint.a=.2f+Mathf.Max(0,step.ChainLength-1)*.1f;slot.LinkGlow.color=linkTint;}
+                if(slot.LinkGlow!=null){slot.LinkGlow.enabled=i<forecast.Steps.Length-1&&forecast.Steps[i+1].Sources.Contains(i);var linkTint=chainTint;linkTint.a=.2f+Mathf.Max(0,step.ChainLength-1)*.1f;slot.LinkGlow.color=linkTint;}
                 slot.Target.text=TargetLabel(card,step.Target);slot.Button.interactable=true;slot.Input.Configure(this,(RectTransform)slot.Button.transform,card.Id,i);
                 slot.Input.SetPose(new Vector2(i*248,0),0);
             }
@@ -488,9 +489,10 @@ namespace ProjectLC.Battle
             {
                 var slot=view.Cards[i];if(!slot.Root.activeSelf||slot.Combo==null)continue;
                 var card=state.ResolveCard(visibleCards[i]);
-                slot.Type.text=(card.IsCommon?"공용 카드":"직업 카드")+" · "+card.Type;
+                Color? ownTint=card.StartsChain?BattleChainFrame.StarterTint:(Color?)null;
+                slot.Type.text=CardTypeLabel(card);slot.Type.color=ownTint??Gold;slot.Name.color=ownTint??Gold;
                 slot.Outline.enabled=false;slot.Outline.effectDistance=Vector2.one*2;slot.Combo.text="";slot.Icon.rectTransform.localScale=Vector3.one;
-                slot.SetChain(1,false);slot.Combo.fontSize=17;
+                slot.SetChain(card.StartsChain?1:0,card.StartsChain,ownTint);slot.Combo.fontSize=17;
                 slot.Accent.color=card.IsCommon?Gold:Hex(state.Heroes[card.Hero].ColorHex);
                 slot.Icon.color=slot.Accent.color;
                 if(!plan.CanAdd(card.Id))continue;
@@ -502,23 +504,22 @@ namespace ProjectLC.Battle
                     var next=new BattleForecast(state,plan.Cards.Concat(new[]{new QueuedCard(card.Id,target)})).Steps.Last();
                     if(best==null||next.Applied&&!best.Applied||next.Applied==best.Applied&&(next.ChainLength*1000+next.BonusDamage*10+next.HealthDamage>best.ChainLength*1000+best.BonusDamage*10+best.HealthDamage))best=next;
                 }
-                if(best==null||!best.IsLinked)continue;
-                slot.Combo.text=(best.ChainLength>1?$"다음 <b>{best.ChainLength}연계</b>"+(best.ChainBonusPercent>0?$" · +{best.ChainBonusPercent}%":""):"<color=#ECE6D8>연계 시작</color>")+"\n"+StrengthPreview(card,best,false);
-                bool linked=best.Sources.Count>0||IsBoosted(card,best);
-                slot.Combo.color=BattleChainFrame.TintFor(best.ChainLength);slot.Outline.enabled=false;
-                slot.SetChain(best.ChainLength,true);
-                if(linked&&best.ChainLength>1){slot.Accent.color=Color.Lerp(slot.Accent.color,Gold,(best.ChainLength-1)*.25f);slot.Icon.rectTransform.localScale=Vector3.one*(1+(best.ChainLength-1)*.035f);}
+                if(best==null||!best.Visible)continue;
+                slot.Combo.text=(card.StartsChain?"연계 시작":"연계 카드")+(best.ChainLength>1?$" · <b>{best.ChainLength}연계</b>"+(best.ChainBonusPercent>0?$" +{best.ChainBonusPercent:0.#}%":""):"")+"\n"+StrengthPreview(card,best,false);
+                slot.Combo.color=BattleChainFrame.TintFor(best.ChainLength,ownTint);slot.Outline.enabled=false;
+                slot.SetChain(best.ChainLength,card.StartsChain||best.ChainLength>1,ownTint);
                 slot.Icon.color=slot.Accent.color;
             }
         }
         static bool IsBoosted(BattleCard card,BattleForecast.Step step)=>step.BonusDamage>0||step.Power>card.Power||step.Shield>card.Block||step.Counter>card.Counter||step.Poison>card.Poison;
+        public static string CardTypeLabel(BattleCard card)=>(card.IsCommon?"공용 · ":"")+card.ChainRoleLabel+" · "+card.Type;
         static string StrengthPreview(BattleCard card,BattleForecast.Step step,bool compact)
         {
             if(step.RetainedAfterVictory)
             {
                 int amount=card.Poison>0?card.Poison:card.Damage>0?card.Damage:card.Block>0?card.Block:card.Power>0?card.Power:card.Counter;
                 string label=card.Poison>0?"독":card.Damage>0?"피해":card.Block>0?"보호막":card.Power>0?"강화":"반격";
-                return amount>0?NumberChange(label,amount,BattleChain.Scale(amount,step.ChainLength),compact):card.Energy>0?"행동력 +"+card.Energy:"";
+                return amount>0?NumberChange(label,amount,BattleChain.Scale(amount,step.ChainLength,card),compact):card.Energy>0?"행동력 +"+card.Energy:"";
             }
             if(card.Poison>0)return NumberChange("독",card.Poison,step.Poison,compact);
             if(card.Damage>0)return NumberChange(card.Target==CardTarget.AllEnemies?"총 피해":"피해",step.BaseDamage,step.Damage,compact);
@@ -593,7 +594,7 @@ namespace ProjectLC.Battle
             OpenModal("플레이 방법", "세 명의 영웅, 하나의 행동력");
             SetOption(0, "01  카드 선택\n캐릭터를 선택하면 손패가 올라옵니다. 클릭하거나 큐로 드래그합니다.");
             SetOption(1, "02  행동력\n매 턴 6 회복합니다. 큐에 예약한 카드만큼 차감해 표시합니다.");
-            SetOption(2, "03  연계 강화\n큐의2~5번째 전투 효과가 +25·50·75·100% 강화됩니다. 표식·취약·강화도 함께 적용됩니다.");
+            SetOption(2, "03  연계\n큐 순서대로1~5연계가 됩니다. 연계 카드는 단계당+25%, 시작 카드는 절반 효율로 강화됩니다. 자원 회복량은 유지됩니다.");
             SetOption(3, "04  전투 진행\n턴 실행 시 큐 순서대로 행동한 뒤 적이 행동합니다. 큐 우클릭은 취소합니다.");
             SetOption(4, "05  조작\n1–3: 카드 선택 / Esc: 선택 취소·창 닫기");
         }
@@ -604,7 +605,7 @@ namespace ProjectLC.Battle
             for (int i = 0; i < BattleState.Cards.Length; i++)
             {
                 var c = BattleState.Cards[i];
-                SetOption(i, $"<color=#{ColorUtility.ToHtmlStringRGB((c.IsCommon?Gold:HeroColors[c.Archetype]))}>{(c.IsCommon?"공용 카드":c.Archetype==0?"직업 · 탱커":c.Archetype==1?"직업 · 딜러":"직업 · 버퍼")}</color>  ·  {c.Name}  <size=18>행동력 {c.Cost}</size>\n<size=18>{c.Description.Replace('\n',' ')}</size>");
+                SetOption(i, $"<color=#{ColorUtility.ToHtmlStringRGB((c.StartsChain?BattleChainFrame.StarterTint:Gold))}>{c.ChainRoleLabel}</color>  ·  {c.Name}  <size=18>행동력 {c.Cost}</size>\n<size=18>{c.Description.Replace('\n',' ')}</size>");
             }
         }
         public void ShowExchange(int slot)
@@ -614,7 +615,7 @@ namespace ProjectLC.Battle
             var options = state.ExchangeOptions(id); if (options.Length == 0) return;
             OpenModal("카드 교환", state.ResolveCard(id).Name + "  →  교환할 카드 선택 · 행동력 1");
             exchangeCard = id; exchangeOptions = options;
-            for (int i = 0; i < options.Length; i++) { SetOption(i, $"{options[i].Name}  ·  행동력 {options[i].Cost}\n<size=18>{options[i].Description.Replace('\n',' ')}</size>", true); }
+            for (int i = 0; i < options.Length; i++) { SetOption(i, $"{options[i].Name}  ·  {options[i].ChainRoleLabel}  ·  행동력 {options[i].Cost}\n<size=18>{options[i].Description.Replace('\n',' ')}</size>", true); }
         }
         void SetOption(int index, string text, bool interactive = false)
         {

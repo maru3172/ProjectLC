@@ -1,0 +1,28 @@
+{
+  "source":"Summary of observed Unity CLI results in this session; not a complete editor log",
+  "baselineCommit":"ef1f6d38182eb894ab72da11bfcb8d3ee53bb40a",
+  "unity":"6000.6.10f1",
+  "ugui":"2.6.0",
+  "pipeline":"1.0.1",
+  "cli":"1.1.0",
+  "suites":[
+    {"entry":"BattleChainReview.Rules","passed":51,"executeMs":32},
+    {"entry":"BattleChainReview.Roles","passed":10,"executeMs":5829},
+    {"entry":"BattleChainReview.After","passed":19,"executeMs":27873},
+    {"entry":"BattleChainReview.Stages","passed":19,"executeMs":18511},
+    {"entry":"BattleChainReview.RetainedQueue","passed":21,"executeMs":10177},
+    {"entry":"BattleChainReview.Surfaces","passed":45,"executeMs":4986},
+    {"entry":"BattleRetargetReview.Rules","passed":29,"executeMs":18},
+    {"entry":"BattleRefundReview.Rules","passed":20,"executeMs":12},
+    {"entry":"BattleRefundReview.Playback","passed":11,"executeMs":25178},
+    {"entry":"BattleUiChecks.Rules","passed":24,"executeMs":13},
+    {"entry":"BattleUiChecks.Reservations","passed":10,"executeMs":3},
+    {"entry":"BattleUiChecks.Loadouts","passed":13,"executeMs":11},
+    {"entry":"BattleUiChecks.SupportWithoutHealing","passed":13,"executeMs":7}
+  ],
+  "finalPolicy":{"queueStages":[1,2,3,4,5],"requiresStarter":false,"setupRestartsChain":false,"regularColor":"yellow","setupColor":"green","cardArtworkUnchanged":true,"regularBonus":[0,25,50,75,100],"setupBonus":[0,12.5,25,37.5,50],"orbits":[1,1,2,2,3]},
+  "passiveCaption":{"title":"패시브 + N연계","power":"연계 위력 +X%","effect":"패시브 효과 · 이름 및 실제 내용","overflow":false},
+  "observedCleanup":{"kst":"2026-12-02 11:26","scene":"PartySetup","play":false,"inputEnabled":true,"autoTick":false,"runInBackground":false,"consoleErrors":0,"consoleWarnings":0,"compilationFailed":false},
+  "notExecuted":["Additional shield suite body: Play Mode precondition failed after editor returned to stopped PartySetup; not counted as passed","Player build and target hardware","Performance before/after benchmark","Human recognition, fun and full manual drag study"],
+  "limits":"Tool execution times are diagnostics, not app-performance improvements. Color/alpha are design parameters, not measured optical brightness. Human usability/fun and campaign balance remain unverified."
+}

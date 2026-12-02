@@ -10,15 +10,17 @@ namespace ProjectLC.Battle
         public sealed class Step
         {
             public bool Applied, RetainedAfterVictory;
-            public int Damage, BaseDamage, HealthDamage, BonusDamage, Kills, Shield, Power, Counter, Poison, Target, ChainBonusPercent;
+            public int Damage, BaseDamage, HealthDamage, BonusDamage, Kills, Shield, Power, Counter, Poison, Target;
+            public float ChainBonusPercent;
             public string Combo = "", Warning = "", Passive = "";
             public readonly List<int> Sources = new List<int>();
             public readonly List<int> Consumers = new List<int>();
             public int ChainLength {get; internal set;}
-            public bool IsLinked => Applied || RetainedAfterVictory;
+            public bool Visible => Applied || RetainedAfterVictory;
+            public bool IsLinked => Visible && ChainLength>0;
         }
         public Step[] Steps {get;}
-        public int ChainLength => Steps.Count(step=>step.Applied);
+        public int ChainLength {get;private set;}
         public int ComboCount => ChainLength;
         public int HealthDamage => Steps.Sum(step=>step.HealthDamage);
         public int BonusDamage => Steps.Sum(step=>step.BonusDamage);
@@ -29,7 +31,7 @@ namespace ProjectLC.Battle
         {
             var cards=queue.ToArray();Steps=cards.Select(_=>new Step()).ToArray();
             var copy=state.CopyForPreview();
-            int previous=-1,chainLength=0,retainedLength=0;
+            int previous=-1,plannedChain=copy.ChainLength;ChainLength=copy.ChainLength;
             for(int i=0;i<cards.Length;i++)
             {
                 var step=Steps[i];var item=cards[i];var card=copy.ResolveCard(item.CardId);
@@ -39,23 +41,25 @@ namespace ProjectLC.Battle
                 {
                     // Preserve the reserved visual chain without adding unapplied damage or spending costs.
                     step.RetainedAfterVictory=true;step.Target=item.Target;
-                    step.ChainLength=BattleChain.Length(chainLength+(++retainedLength));
-                    step.ChainBonusPercent=BattleChain.Strengthens(card)?BattleChain.BonusPercent(step.ChainLength):0;
+                    step.ChainLength=plannedChain=BattleChain.NextLength(plannedChain,card);
+                    step.ChainBonusPercent=BattleChain.Strengthens(card)?BattleChain.BonusPercent(step.ChainLength,card):0;
+                    if(!step.IsLinked)previous=-1;
                     if(previous>=0){step.Sources.Add(previous);Steps[previous].Consumers.Add(i);}
-                    previous=i;
+                    previous=step.IsLinked?i:-1;
                     if(copy.Phase==BattlePhase.Reward)UnusedCardCost+=card.Cost;
                     step.Warning="전투 종료 후 미실행";
                     continue;
                 }
-                if(!copy.Play(item.CardId,step.Target,chainLength+1))
+                if(!copy.Play(item.CardId,step.Target))
                 {
                     if(copy.Phase==BattlePhase.Reward)UnusedCardCost+=card.Cost;
                     step.Warning=copy.Phase!=BattlePhase.Player?"전투 종료 후 미실행":"실행 불가 · 대상 확인";
                     continue;
                 }
-                step.Applied=true;step.ChainLength=++chainLength;
+                step.Applied=true;step.ChainLength=plannedChain=copy.ChainLength;ChainLength=copy.ChainLength;
+                if(!step.IsLinked)previous=-1;
                 if(previous>=0){step.Sources.Add(previous);Steps[previous].Consumers.Add(i);}
-                previous=i;
+                previous=step.IsLinked?i:-1;
                 var labels=new List<string>();var passives=new List<string>();
                 foreach(var action in copy.DrainActions())
                 {

@@ -7,12 +7,21 @@ namespace ProjectLC.Battle
     {
         int level = 1;
         float burst;
+        Color? ownTint;
         public int Level => level;
         public int OrbitCount => OrbitCountFor(level);
+        public static readonly Color StarterTint=BattleScreen.Hex("6CB881");
         public static int OrbitCountFor(int length) => (BattleChain.Length(length)+1)/2;
-        public static Color TintFor(int length) => Color.Lerp(BattleScreen.Muted,BattleScreen.Gold,(BattleChain.Length(length)-1)*.25f);
-        float Strength => (level-1)*.25f;
-        public float BorderOpacity => Mathf.Lerp(.12f,.78f,Strength*Strength);
+        public static Color TintFor(int length,Color? ownColor=null)
+        {
+            if(length<=0)return BattleScreen.Muted;
+            float strength=(BattleChain.Length(length)-1)*.25f;
+            var tint=ownColor.HasValue?Color.Lerp(ownColor.Value*.68f,Color.Lerp(ownColor.Value,BattleScreen.Paper,.32f),strength)
+                :Color.Lerp(BattleScreen.Hex("97742C"),BattleScreen.Hex("FFE7A5"),strength);
+            tint.a=1;return tint;
+        }
+        float Strength => Mathf.Max(0,level-1)*.25f;
+        public float BorderOpacity => Mathf.Lerp(.18f,.78f,Strength*Strength);
         public static BattleChainFrame Attach(RectTransform card)
         {
             var child = card.Find("ChainFrame");
@@ -24,9 +33,10 @@ namespace ProjectLC.Battle
             var frame = go.GetComponent<BattleChainFrame>(); frame.raycastTarget = false;
             go.SetActive(false); return frame;
         }
-        public void SetLevel(int length, bool active)
+        public void SetLevel(int length, bool active,Color? sourceTint=null)
         {
-            level = BattleChain.Length(length); raycastTarget = false;
+            level = BattleChain.Length(length); raycastTarget = false;ownTint=sourceTint;
+            active &= level>0;
             if (gameObject.activeSelf != active) gameObject.SetActive(active);
             if (active) SetVerticesDirty();
         }
@@ -37,14 +47,14 @@ namespace ProjectLC.Battle
         {
             mesh.Clear();var r=rectTransform.rect;
             float strength=Strength,width=.8f+strength*1.5f,corner=7+strength*22+burst*5;
-            var tint=TintFor(level);
+            var tint=TintFor(level,ownTint);
             tint.a=BorderOpacity+strength*.035f*Mathf.Sin(Time.unscaledTime*2+level)+burst*.12f;
             Quad(mesh,r.xMin,r.yMin,r.width,width,tint);Quad(mesh,r.xMin,r.yMax-width,r.width,width,tint);
             Quad(mesh,r.xMin,r.yMin,width,r.height,tint);Quad(mesh,r.xMax-width,r.yMin,width,r.height,tint);
-            var glow=tint;glow.a=.012f+strength*strength*.033f+burst*.025f;
+            var glow=tint;glow.a=.018f+strength*strength*.027f+burst*.025f;
             Quad(mesh,r.xMin,r.yMin,r.width,5,glow);Quad(mesh,r.xMin,r.yMax-5,r.width,5,glow);
             Quad(mesh,r.xMin,r.yMin,5,r.height,glow);Quad(mesh,r.xMax-5,r.yMin,5,r.height,glow);
-            tint.a=Mathf.Lerp(.18f,.95f,strength*strength)+burst*.05f;
+            tint.a=Mathf.Lerp(.28f,.95f,strength*strength)+burst*.05f;
             for(int x=0;x<2;x++)for(int y=0;y<2;y++)Quad(mesh,x==0?r.xMin:r.xMax-corner,y==0?r.yMin:r.yMax-width,corner,width,tint);
             for(int x=0;x<2;x++)for(int y=0;y<2;y++)Quad(mesh,x==0?r.xMin:r.xMax-width,y==0?r.yMin:r.yMax-corner,width,corner,tint);
             float radius=2.7f+strength*1.8f,phase=Time.unscaledTime*(.065f+strength*.09f);
@@ -55,12 +65,12 @@ namespace ProjectLC.Battle
                 for(int tail=6;tail>=1;tail--)
                 {
                     float fade=1-tail/7f;
-                    var trailTint=tint;trailTint.a=(.08f+strength*.3f)*fade;
+                    var trailTint=tint;trailTint.a=(.12f+strength*.26f)*fade;
                     Disc(mesh,Perimeter(track,position-tail*(.0015f+strength*.0015f)),radius*fade,trailTint);
                 }
                 var halo=tint;halo.a=.04f+strength*.11f;
                 Vector2 point=Perimeter(track,position);Disc(mesh,point,radius*1.8f,halo);
-                var head=tint;head.a=.5f+strength*.45f;
+                var head=tint;head.a=.65f+strength*.3f;
                 Disc(mesh,point,radius,head);
             }
         }

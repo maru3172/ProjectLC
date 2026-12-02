@@ -128,9 +128,9 @@ public static class BattleUiChecks
         Check(!s.Play("slash",0)&&s.Energy==5,"A used card cannot be replayed.");
         s=new BattleState(19);Hand(s,1,"mark");Hand(s,0,"slash");
         s.Play("mark",0);hp=s.Enemies[0].Health;s.Play("slash",0);
-        Check(s.Enemies[0].Health==hp-14,"Mark and sword synergy adds six damage.");
+        Check(s.Enemies[0].Health==hp-16,"Mark opens the chain; second-chain sword deals ten plus six mark damage.");
         s=new BattleState(19);Hand(s,0,"break");Hand(s,2,"spark");s.Play("break",0);hp=s.Enemies[0].Health;s.Play("spark",0);
-        Check(s.Enemies[0].Vulnerable==2&&s.Heroes[0].Power==3,"Support buffs the selected ally without dealing damage.");
+        Check(s.Enemies[0].Vulnerable==2&&s.Heroes[0].Power==4,"A second-stage setup grants four power at half efficiency without dealing ally damage.");
         s=new BattleState(19);Hand(s,0,"guard");s.Play("guard",1);
         Check(s.Heroes[1].Block==12&&s.Heroes[0].Block==0,"Ally targeting changes only the selected ally.");
         s=new BattleState(19);Hand(s,2,"heal");s.Heroes[1].Health=31;s.Play("heal",1);
@@ -319,7 +319,7 @@ public static class BattleUiChecks
             Check(s.Play(card.Id,0)&&s.Heroes.Select(h=>h.Health).SequenceEqual(health)&&s.Enemies.Sum(e=>e.Health)==enemies,card.Name+" supports without healing or direct damage.");
         }
         var state=new BattleState(19);Hand(state,2,"spark");Hand(state,0,"slash");state.Play("spark",0);state.Enemies[0].Health=60;state.Enemies[0].MaxHealth=60;state.Enemies[0].Marked=true;state.Enemies[0].Vulnerable=2;
-        Check(state.Heroes[0].Power==3&&state.Play("slash",0)&&state.Enemies[0].Health==35&&state.Heroes[0].Power==0,"Attack buffs apply once and combine with mark and vulnerability.");
+        Check(state.Heroes[0].Power==3&&state.Play("slash",0)&&state.Enemies[0].Health==32&&state.Heroes[0].Power==0,"Second-stage attack, power, mark and vulnerability combine once.");
         state=new BattleState(19);state.Heroes[0].Health=10;state.Heroes[1].Health=0;foreach(var enemy in state.Enemies){enemy.Health=1;enemy.Poison=5;}
         var before=state.Heroes.Select(h=>h.Health).ToArray();state.EndTurn();state.NextWave();
         Check(state.Heroes.Select(h=>h.Health).SequenceEqual(before),"Changing encounters never heals or revives the party.");
@@ -384,7 +384,7 @@ public static class BattleUiChecks
         Hand(state,1,cards.Select(c=>c.Id).ToArray());var plan=new BattlePlan(state);
         Check(plan.Enqueue(cards[0].Id,0)&&plan.Enqueue(cards[1].Id,0),"Both copies can be queued separately.");
         plan.Remove(0);Check(plan.Cards.Count==1&&plan.Cards[0].CardId==cards[1].Id,"Cancelling one copy preserves the other.");
-        int hp=state.Enemies[0].Health;Check(state.Play(cards[0].Id,0)&&state.Play(cards[1].Id,0)&&state.Enemies[0].Health==hp-16,"Each copy is paid and played once.");
+        int hp=state.Enemies[0].Health;Check(state.Play(cards[0].Id,0)&&state.Play(cards[1].Id,0)&&state.Enemies[0].Health==hp-18,"Each copy is paid once and actual sequential plays advance eight to ten damage.");
         var actions=state.DrainActions();Check(actions.Length==1&&actions[0].ActorIndex==1&&actions[0].Effect==BattleEffect.Slash,"A tank in a different slot keeps its attack style.");
         var clone=setup.Clone();clone.ChangeCard("bram","slash",-1);Check(setup.DeckFor("bram").Count==10&&clone.DeckFor("bram").Count==9,"Draft and committed deck data are independent.");
         Check(!clone.Validate(out _),"An incomplete deck cannot enter battle.");
