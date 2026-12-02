@@ -1,6 +1,7 @@
 {
   "source":"Summary of observed Unity CLI results in this session; not a complete editor log",
   "baselineCommit":"ef1f6d38182eb894ab72da11bfcb8d3ee53bb40a",
+  "implementationCommit":"aa517f138719621d4808bdc79e01abb31aa203ef",
   "unity":"6000.6.10f1",
   "ugui":"2.6.0",
   "pipeline":"1.0.1",
