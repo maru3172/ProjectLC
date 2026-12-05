@@ -84,7 +84,7 @@ namespace ProjectLC.Battle
             audio.volume=Mathf.Clamp01(volume);audio.PlayOneShot(clips[clip],prepare?.35f:.55f+(rank-1)*.09f);
         }
         public void DefeatSound(float volume)
-        {audio.pitch=.82f;audio.volume=Mathf.Clamp01(volume);audio.PlayOneShot(clips[8],.65f);}
+        {audio.volume=Mathf.Clamp01(volume);audio.PlayOneShot(clips[8],.65f);}
         public void Defeat(Vector3 point,Color tint,float t,float scale)
         {
             float fade=1-Mathf.SmoothStep(0,1,t);
@@ -104,7 +104,7 @@ namespace ProjectLC.Battle
             for(int i=0;i<data.Length;i++)
             {
                 float t=(float)i/rate,n=(float)noise.NextDouble()*2-1;low=Mathf.Lerp(low,n,.12f);
-                float frequency=kind==3?460:kind==4?560+560*t/length:kind==7?170+520*t/length:kind==2?180:kind==5?110:70;
+                float frequency=kind==8?52:kind==3?460:kind==4?560+560*t/length:kind==7?170+520*t/length:kind==2?180:kind==5?110:70;
                 phase+=2*Mathf.PI*frequency*(1-.55f*t/length)/rate;
                 float envelope=Mathf.Min(1,t/.005f)*Mathf.Min(1,(length-t)/.005f)*Mathf.Exp(-t*(kind==6?18:kind==3?12:16));
                 float sample=kind==6?low*1.6f:kind==7?Mathf.Sin(phase)*.28f+low*.35f:

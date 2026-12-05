@@ -339,12 +339,11 @@ namespace ProjectLC.Battle
                 spark.rectTransform.position=targetPoint+new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0)*28*victim.lossyScale.y;
                 spark.rectTransform.localScale=Vector3.one*(.6f+tier*.3f);spark.color=tint;
             }
-            float contactHold=physicalHit&&!poisonTick?.025f+step*.014f+damageWeight*.018f:support?.018f:0;
-            yield return Tween(defeated?Mathf.Min(.045f,contactHold):contactHold,t=>{});
+            // Outcome changes the victim's pose, never the attacker's timing.
+            // Applied HP loss is clamped on overkill, so it must not drive action speed either.
+            float contactHold=physicalHit&&!poisonTick?.025f+step*.014f:support?.018f:0;
+            yield return Tween(contactHold,t=>{});
             float reactionDuration=combo?Mathf.Max(action.PassiveName!=null?.58f:comboImpactDuration,.32f+tier*.035f):.29f;
-            if(defeated)reactionDuration=Mathf.Max(.34f,reactionDuration);
-            Vector3 strikePosition=source!=null?source.localPosition:Vector3.zero,strikeScale=source!=null?source.localScale:Vector3.one;
-            Quaternion strikeRotation=source!=null?source.localRotation:Quaternion.identity;
             bool defeatSoundPlayed=false;
             yield return Tween(reactionDuration,t=>
             {
@@ -396,12 +395,6 @@ namespace ProjectLC.Battle
                 target.Illustration.color=Color.Lerp(targetColor,defended?BattleScreen.Gold:BattleScreen.Paper,Mathf.Exp(-t*10)*(physicalHit?(defended?.28f:.62f):.18f));
                 feedback.Impact(targetPoint,impactTint,weightRank,t,victim.parent.lossyScale.y,melee,defended,support,poisonTick,worldDirection);
                 if(defeated&&t>.22f)feedback.Defeat(targetPoint,tint,Mathf.Clamp01((t-.22f)/.78f),victim.parent.lossyScale.y);
-                if(defeated&&melee&&source!=null&&source!=victim)
-                {
-                    float recover=Fade(Mathf.Clamp01((t-.45f)/.55f));
-                    source.localPosition=Vector3.Lerp(strikePosition,sourceHome,recover);source.localRotation=Quaternion.Slerp(strikeRotation,sourceRotation,recover);source.localScale=Vector3.Lerp(strikeScale,sourceScale,recover);
-                    actor.Illustration.SetCombatPose(direction*poseStrength*(1-recover));
-                }
                 if(impact!=null) { impact.rectTransform.localScale=Vector3.one*Mathf.Lerp(defended?1:.7f,defended?1.18f:1.4f,t);impact.color=new Color(impactTint.r,impactTint.g,impactTint.b,1-t); }
                 if(floatingValue!=null) floatingValue.rectTransform.position=targetPoint+Vector3.up*(95+35*t);
                 floatingValue.rectTransform.localScale=Vector3.one*Mathf.Lerp(1.12f+step*.025f,1,Mathf.Clamp01(t*4));
@@ -415,7 +408,7 @@ namespace ProjectLC.Battle
                 // Completed defeat is persistent presentation state; cancellation of a later action must not revive its silhouette.
                 target.Illustration.SetDefeat(1,pushDirection);defeats[target.Illustration]=1;target.Group.alpha=.35f;
             }
-            if(melee&&source!=null&&!defeated)
+            if(melee&&source!=null)
             {
                 var away=source.localPosition;var awayRotation=source.localRotation;var awayScale=source.localScale;
                 yield return Tween(.16f,t=>
@@ -425,7 +418,7 @@ namespace ProjectLC.Battle
                     actor.Illustration.SetCombatPose(direction*poseStrength*(1-p));
                 });
             }
-            yield return Tween(defeated?.1f:.17f,t=> { if(floatingGroup!=null) floatingGroup.alpha=1-t; });
+            yield return Tween(.17f,t=> { if(floatingGroup!=null) floatingGroup.alpha=1-t; });
             impact.gameObject.SetActive(false);floatingValue.gameObject.SetActive(false);
         }
         void Remember(BattleIllustration graphic)

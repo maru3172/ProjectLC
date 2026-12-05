@@ -9,6 +9,7 @@
 - `health-regression/`: HP/잔상/독/적/광역 등 실제26항목. 관측4894프레임. 사망 추가 전 검사이며, 최종 HP/방어/사망 동기화는 final-timing/에서도 재확인.
 - `summary.csv/json`: before와 final-timing에서 Effect=Slash, Rank1~5, Repeat1~2의 평균과 범위. 측정 정의/환경 차이/한계는 작업 기록 참조. 프레임별 극값 누락과 캡처 비용 때문에 시간/정지시간을 성능 개선으로 해석하지 않는다.
 - `console-final.json`: 최종 경고/오류0 원본. 실패한 검증 스크립트 실행은 Unity 콘솔과 별개로 CLI 예외를 반환했으며 해당 경위는 작업 기록에 보존했다.
+- **후속 `kill-tempo/`**: 사용자의 “속도는 같아야 함/행동도 빨라짐” 정정 반영. before/15쌍→after/15쌍에서 완료 프레임 일치0→15, 공격자 위치/회전/무기 포즈 오차0. after-clamped/3쌍은 실제 피해가 HP1로 잘리는 경우. 총90조건 통과. 이전 final-timing/의 처치 전용 단축은 이 후속에서 제거됐다. 현재 최종 소스는 사망 시작만 적중과 동기화하고 공격·복귀 속도는 생존/처치 공통이다.
 
 ## 현재 버전 재현
 
@@ -37,3 +38,5 @@ unity command script run --file Temp/BattleFeelChainRegression.cs --entry Battle
 ```
 
 끝나면 직접 시작한 Play를 종료하고 원래 false였던 runInBackground/auto_tick을 복원한다. Player 빌드·성능 프로파일·인간 재미/청감 평가는 미실행이다. 최초 캡처는 초안이며 최종 준비/피격/붕괴 화면 검토와 수정 패스를 거쳤다.
+
+동일 동작 재현: 전투 Play에서 `script run --file AgentScripts/BattleKillTimingReview.cs --entry BattleKillTimingReview.After`를 위와 같은 project-path로 실행하고 `BattleKillTimingReview.Clamped`를 이어 실행한다. 숨긴 Canvas 아래 독립 UnitView/복제 Effects를 같은 프레임에 시작·관측한다. 각 쌍의 체력만 달라지고 화면·소리에 테스트 객체가 끼지 않도록 처리한다. Before는 기준 코드에서 실행해 처치 쪽 조기 복귀를 기록한 결과이다. 기존 경로는 재실행 때 시각 접미사로 보존한다.
