@@ -40,3 +40,9 @@ unity command script run --file Temp/BattleFeelChainRegression.cs --entry Battle
 끝나면 직접 시작한 Play를 종료하고 원래 false였던 runInBackground/auto_tick을 복원한다. Player 빌드·성능 프로파일·인간 재미/청감 평가는 미실행이다. 최초 캡처는 초안이며 최종 준비/피격/붕괴 화면 검토와 수정 패스를 거쳤다.
 
 동일 동작 재현: 전투 Play에서 `script run --file AgentScripts/BattleKillTimingReview.cs --entry BattleKillTimingReview.After`를 위와 같은 project-path로 실행하고 `BattleKillTimingReview.Clamped`를 이어 실행한다. 숨긴 Canvas 아래 독립 UnitView/복제 Effects를 같은 프레임에 시작·관측한다. 각 쌍의 체력만 달라지고 화면·소리에 테스트 객체가 끼지 않도록 처리한다. Before는 기준 코드에서 실행해 처치 쪽 조기 복귀를 기록한 결과이다. 기존 경로는 재실행 때 시각 접미사로 보존한다.
+
+## 2026-12-05 후속 근접 복귀·전멸 처리
+
+- [근접 기록](../../2026-12-05_근접공격복귀대기조정.md): melee-tempo의 전후20쌍/전체 표본 SVG/UTF 및 카엘 복귀 화면, melee-recovery의 실제94조건, kill-tempo/after-172752 및 after-clamped-172808의90조건. 시간 기준6/20 미달을 유지한다.
+- [전멸 기록](../../2026-12-05_적전멸후패시브중단과즉시전환.md): victory-transition의 모델 전후 정수 상태, EditMode 초기 실패/최종7통과, PlayMode3통과, 연계51통과, 과거/현재 콘솔 상태 구분. 이미 사용한 카드 유지와 미사용 비용만 환급을 검증했다.
+- 현재 재현은 Assets/Tests의 UTF 사용을 우선한다. 위 역사적 Temp 예시는 당시 실행 내역이며 후속 검사에서는 AgentScripts의 일회성 복사본만 사용·정리했다.

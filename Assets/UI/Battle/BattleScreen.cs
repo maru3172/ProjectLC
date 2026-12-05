@@ -366,8 +366,6 @@ namespace ProjectLC.Battle
         {
             if(state.Phase==BattlePhase.Reward)
             {
-                view.Hint.text="전투 승리";double until=Time.realtimeSinceStartupAsDouble+.55;
-                while(Time.realtimeSinceStartupAsDouble<until)yield return null;
                 plan.Clear();state.NextWave(unusedCardCost);
             }
             Render(syncHealth:true);

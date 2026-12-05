@@ -1,0 +1,1 @@
+{"result":{"baselineCommit":"e589e40","before":{"actions":3,"postKillShield":3,"passiveActions":3,"enemyAreaHits":3},"after":{"actions":2,"postKillShield":0,"passiveActions":0,"enemyAreaHits":1}},"diagnostics":[],"compileMs":2813,"executeMs":28,"assemblyName":"PipelineRunScript_VictoryBaselineMeasure_f186e1d8b3fd403694488463e25d3e38"}

@@ -222,7 +222,7 @@ namespace ProjectLC.Battle
             float direction=source!=null?Mathf.Sign(source.parent.InverseTransformVector(targetPoint-startPoint).x):1;
             if(Mathf.Abs(direction)<.01f)direction=action.EnemyActor?-1:1;
             float worldDirection=Mathf.Sign(targetPoint.x-startPoint.x);if(worldDirection==0)worldDirection=direction;
-            float preparation=.105f+step*.016f,release=.155f-step*.015f;
+            float preparation=.105f+step*.016f,release=.155f-step*.015f,travelDuration=.24f-step*.02f;
             EnsureComboAudio();
             if(combatAudio==null){combatAudio=gameObject.AddComponent<AudioSource>();combatAudio.outputAudioMixerGroup=comboAudio.outputAudioMixerGroup;}
             feedback??=new BattleImpactFeedback(transform,combatAudio);
@@ -259,7 +259,7 @@ namespace ProjectLC.Battle
                 projectile.color=tint;projectile.gameObject.SetActive(true);
                 projectile.rectTransform.sizeDelta=(action.Effect==BattleEffect.Arrow?new Vector2(70,38):new Vector2(92,92))*(combo?1+tier*.2f:1);
                 projectile.rectTransform.rotation=Quaternion.Euler(0,0,Mathf.Atan2(targetPoint.y-startPoint.y,targetPoint.x-startPoint.x)*Mathf.Rad2Deg);
-                yield return Tween(.24f-step*.02f,t=>
+                yield return Tween(travelDuration,t=>
                 {
                     float p=1-Mathf.Pow(1-t,2);
                     if(source!=null)
@@ -344,6 +344,18 @@ namespace ProjectLC.Battle
             float contactHold=physicalHit&&!poisonTick?.025f+step*.014f:support?.018f:0;
             yield return Tween(contactHold,t=>{});
             float reactionDuration=combo?Mathf.Max(action.PassiveName!=null?.58f:comboImpactDuration,.32f+tier*.035f):.29f;
+            const float returnDuration=.16f;
+            float returnTail=source==victim?returnDuration:Mathf.Clamp(travelDuration-release,0,returnDuration);
+            float returnOverlap=returnDuration-returnTail;
+            Vector3 away=source!=null?source.localPosition:Vector3.zero,awayScale=source!=null?source.localScale:Vector3.one;
+            Quaternion awayRotation=source!=null?source.localRotation:Quaternion.identity;
+            void Return(float progress)
+            {
+                if(source==null)return;
+                float p=1-Mathf.Pow(1-Mathf.Clamp01(progress),3);
+                source.localPosition=Vector3.Lerp(away,sourceHome,p);source.localRotation=Quaternion.Slerp(awayRotation,sourceRotation,p);source.localScale=Vector3.Lerp(awayScale,sourceScale,p);
+                actor.Illustration.SetCombatPose(direction*poseStrength*(1-p));
+            }
             bool defeatSoundPlayed=false;
             yield return Tween(reactionDuration,t=>
             {
@@ -392,6 +404,10 @@ namespace ProjectLC.Battle
                     Pose(source,sourceHome,sourceScale,sourceRotation,Vector3.zero,-direction*strikeLean*.45f*(1-Fade(t)),Vector2.one);
                     actor.Illustration.SetCombatPose(direction*castRelease*(1-Fade(t)));
                 }
+                // Preserve the full 160 ms return curve; overlap only the tail of the hit reaction.
+                // Melee release + remaining return now matches projectile travel at the same rank.
+                if(melee&&source!=null&&source!=victim)
+                    Return((t*reactionDuration-(reactionDuration-returnOverlap))/returnDuration);
                 target.Illustration.color=Color.Lerp(targetColor,defended?BattleScreen.Gold:BattleScreen.Paper,Mathf.Exp(-t*10)*(physicalHit?(defended?.28f:.62f):.18f));
                 feedback.Impact(targetPoint,impactTint,weightRank,t,victim.parent.lossyScale.y,melee,defended,support,poisonTick,worldDirection);
                 if(defeated&&t>.22f)feedback.Defeat(targetPoint,tint,Mathf.Clamp01((t-.22f)/.78f),victim.parent.lossyScale.y);
@@ -410,13 +426,7 @@ namespace ProjectLC.Battle
             }
             if(melee&&source!=null)
             {
-                var away=source.localPosition;var awayRotation=source.localRotation;var awayScale=source.localScale;
-                yield return Tween(.16f,t=>
-                {
-                    float p=1-Mathf.Pow(1-t,3);
-                    source.localPosition=Vector3.Lerp(away,sourceHome,p);source.localRotation=Quaternion.Slerp(awayRotation,sourceRotation,p);source.localScale=Vector3.Lerp(awayScale,sourceScale,p);
-                    actor.Illustration.SetCombatPose(direction*poseStrength*(1-p));
-                });
+                yield return Tween(returnTail,t=>Return((returnOverlap+t*returnTail)/returnDuration));
             }
             yield return Tween(.17f,t=> { if(floatingGroup!=null) floatingGroup.alpha=1-t; });
             impact.gameObject.SetActive(false);floatingValue.gameObject.SetActive(false);

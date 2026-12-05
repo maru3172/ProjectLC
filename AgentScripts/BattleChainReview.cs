@@ -84,7 +84,7 @@ public static class BattleChainReview
         s=At(5,"break");Hand(s,0,"break");s.Play("break",0);
         Check(s.Enemies[0].Vulnerable==2,"Vulnerability duration does not grow with the damage multiplier.");
         s=At(3,"slash");s.Heroes[0].Power=3;s.Enemies[0].Marked=true;s.Enemies[0].Vulnerable=2;Hand(s,0,"slash");s.Play("slash",0);var combined=s.DrainActions();
-        Check(s.Enemies[0].Health==969&&s.Heroes[0].Power==0&&s.Heroes[0].Block==3&&combined.Single(a=>a.EnemyTarget).PassiveName!=null&&combined.Sum(a=>a.Shield)==3,"Vanguard metadata is explicit while power, mark, vulnerability and shield apply once.");
+        Check(s.Enemies[0].Health==969&&s.Heroes[0].Power==0&&s.Heroes[0].Block==3&&combined.Single(a=>a.EnemyTarget).PassiveName==null&&combined.Single(a=>a.Shield>0).PassiveName=="전열의 응답"&&combined.Sum(a=>a.Shield)==3,"Vanguard is identified on its actual shield effect while damage and shield apply once.");
         s=At(5,"counter");Hand(s,0,"counter");s.Play("counter",0);s.DrainActions();s.Enemies[0].Target=0;s.Enemies[0].Attack=1;s.Enemies[1].Health=0;s.EndTurn();
         Check(s.DrainActions().Single(a=>a.Effect==BattleEffect.Counter).Damage==16,"The empowered counter hits for sixteen without a second multiplier.");
         s=State();Hand(s,0,"recover","guard","thrust");Hand(s,1,"shot");Hand(s,2,"spark");

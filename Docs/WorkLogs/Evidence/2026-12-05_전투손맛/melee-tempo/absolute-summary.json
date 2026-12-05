@@ -1,0 +1,22 @@
+[
+  {
+    "Phase": "before",
+    "Count": 20,
+    "MeanAbsoluteGapMs": 100.4345475,
+    "MedianAbsoluteGapMs": 123.886415,
+    "StdDevAbsoluteGapMs": 52.98673986151298,
+    "P95AbsoluteGapMs": 155.44280000000003,
+    "MaximumAbsoluteGapMs": 170.59862999999996,
+    "WithinTwoFrames": 3
+  },
+  {
+    "Phase": "after",
+    "Count": 20,
+    "MeanAbsoluteGapMs": 33.389573,
+    "MedianAbsoluteGapMs": 0.18610499999999774,
+    "StdDevAbsoluteGapMs": 46.47903910365232,
+    "P95AbsoluteGapMs": 125.15589,
+    "MaximumAbsoluteGapMs": 135.78882000000021,
+    "WithinTwoFrames": 14
+  }
+]

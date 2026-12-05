@@ -266,7 +266,7 @@ namespace ProjectLC.Battle
                     }
                     if(t.Vulnerable>0){damage=damage*3/2;combo.Add("취약");}
                     attackDamage=damage;bonusDamage=damage-c.Damage;Hit(t,damage);
-                    if(actor.Passive==BattlePassive.Vanguard&&prepared){vanguardTriggered=true;passiveName=passive.Name;passiveText="자신 보호막 +"+passive.Amount;}
+                    if(actor.Passive==BattlePassive.Vanguard&&prepared)vanguardTriggered=true;
                 }
                 t.Marked|=c.Mark;t.Vulnerable+=c.Vulnerable;t.Poison+=poison;
                 if(actor.Passive==BattlePassive.Trail&&!actor.PassiveUsed&&c.Damage>0&&c.Target==CardTarget.Enemy&&t.IsAlive&&!t.Marked)
@@ -295,7 +295,8 @@ namespace ProjectLC.Battle
                     Name=c.Name,Status=power>0?"공격 강화 +"+power:counter>0?"반격 "+counter:appliedMark?"표식":c.Vulnerable>0?"취약 "+c.Vulnerable:poison>0?"독 "+poison:c.Energy>0?"행동력 +"+c.Energy:null
                 },t);
             }
-            if(vanguardTriggered)
+            // Post-hit protection belongs to its own effect, and is unnecessary once combat ends.
+            if(vanguardTriggered&&Enemies.Any(e=>e.IsAlive))
             {
                 actor.Block+=passive.Amount;
                 AddAction(new BattleAction{ActorIndex=c.Hero,TargetIndex=c.Hero,Shield=passive.Amount,
@@ -356,6 +357,7 @@ namespace ProjectLC.Battle
                         AddAction(new BattleAction { ActorIndex = Array.IndexOf(Heroes,h), EnemyTarget = true, TargetIndex = Array.IndexOf(Enemies,e),
                             Damage = enemyBefore - e.Health, Absorbed = enemyBlockBefore - e.Block, HealthAfter = e.Health, BlockAfter = e.Block, Effect = BattleEffect.Counter, Name = "반격" },e);
                     }
+                    if(Enemies.All(enemy=>!enemy.IsAlive))break;
                 }
                 e.Vulnerable = Math.Max(0, e.Vulnerable - 1);
                 if (Heroes.All(h => !h.IsAlive)) break;

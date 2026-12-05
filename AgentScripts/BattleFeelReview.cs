@@ -125,6 +125,30 @@ public static class BattleFeelReview
     }
     public static async Task<object> Baseline()=>await Review("before",false);
     public static async Task<object> After()=>await Review("final-timing",true);
+    public static async Task<object> MeleeVisual()=>await Review("melee-recovery",true);
+    public static async Task<object> ReturnVisual()
+    {
+        var savedLoadout=BattleSetup.Selected;BattleSetup.Select(new BattleLoadout());
+        var screen=await Prepare();screen.Restart();await Until(()=>!screen.IsPresenting);
+        var view=Field<BattleScreen.Bindings>(screen,"view");var fx=view.Effects;var source=view.Heroes[0].Illustration.rectTransform;
+        screen.State.Enemies[0].Health=screen.State.Enemies[0].MaxHealth=1000;view.Enemies[0].SetHealth(1);
+        var action=new BattleAction{ActorIndex=0,TargetIndex=0,EnemyTarget=true,Effect=BattleEffect.Slash,Damage=16,AttackDamage=16,HealthAfter=984,ChainLength=5};
+        bool done=false;fx.BeginChain();var routine=fx.StartCoroutine(Complete(fx.Play(new[]{action},view.Heroes,view.Enemies,screen.State,view.Hint),()=>done=true));
+        var hit=Field<BattleIllustration>(fx,"impact");string output=Root+"/melee-tempo";
+        try
+        {
+            await Until(()=>hit.gameObject.activeSelf);var strike=source.localPosition;
+            await Until(()=>Vector3.Distance(source.localPosition,strike)>10&&hit.color.a>.01f);
+            ScreenCapture.CaptureScreenshot(Path.GetFullPath(output+"/return-during-impact-kael.png"));await Task.Delay(65);await Until(()=>done);
+            return new{captured="return while impact alpha is visible",output};
+        }
+        finally
+        {
+            if(!done){fx.StopCoroutine(routine);fx.Cancel();}
+            BattleSetup.Select(savedLoadout);
+            foreach(var input in UnityEngine.Object.FindObjectsByType<UnityEngine.EventSystems.BaseInputModule>())input.enabled=true;
+        }
+    }
     public static async Task<object> Draft()=>await Review("draft",true);
     static async Task<object> Review(string phase,bool verify)
     {

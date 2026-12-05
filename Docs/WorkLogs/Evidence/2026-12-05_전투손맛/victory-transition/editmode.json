@@ -1,0 +1,7 @@
+{"fullName":"ProjectLC.Battle.Tests.BattleVictoryTests.AnAlreadyUsedCardIsNotRolledBackWhenCombatEnds","status":"Failed","duration":0.0513319,"message":"  Used guard and cleave costs remain spent.\r\n  Expected: 3\r\n  But was:  2\r\n","stackTrace":"at ProjectLC.Battle.Tests.BattleVictoryTests.AnAlreadyUsedCardIsNotRolledBackWhenCombatEnds () [0x00098] in C:\\Users\\maru3\\ProjectLC\\Assets\\Tests\\Editor\\BattleVictoryTests.cs:59\r\n"}
+{"fullName":"ProjectLC.Battle.Tests.BattleVictoryTests.CounterVictoryStopsRemainingTargetsOfAnEnemyAreaAttack","status":"Passed","duration":0.0063906,"message":null,"stackTrace":null}
+{"fullName":"ProjectLC.Battle.Tests.BattleVictoryTests.FinalEncounterFinishesWithoutPostVictoryEffects","status":"Passed","duration":0.0014797,"message":null,"stackTrace":null}
+{"fullName":"ProjectLC.Battle.Tests.BattleVictoryTests.KillingOneEnemyStillGrantsShieldWhenAnotherSurvives","status":"Passed","duration":0.0008085,"message":null,"stackTrace":null}
+{"fullName":"ProjectLC.Battle.Tests.BattleVictoryTests.NonlethalPreparedStrikeKeepsItsSingleShieldEffect","status":"Passed","duration":0.0013674,"message":null,"stackTrace":null}
+{"fullName":"ProjectLC.Battle.Tests.BattleVictoryTests.PrecisionDamageStillParticipatesInTheKillingStrike","status":"Passed","duration":0.0010197,"message":null,"stackTrace":null}
+{"fullName":"ProjectLC.Battle.Tests.BattleVictoryTests.WinningPreparedCleaveDoesNotGrantOrAnnouncePostHitShield","status":"Passed","duration":0.0009335,"message":null,"stackTrace":null}

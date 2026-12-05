@@ -1,0 +1,24 @@
+[
+  {
+    "Phase": "before",
+    "Count": 20,
+    "MeanMs": 100.4156155,
+    "MedianMs": 123.886415,
+    "StdDevMs": 53.02260929488065,
+    "MinimumMs": -0.09654999999997926,
+    "P95Ms": 155.44280000000003,
+    "MaximumMs": 170.59862999999996,
+    "WithinTwoFrames": 3
+  },
+  {
+    "Phase": "after",
+    "Count": 20,
+    "MeanMs": 24.341433000000002,
+    "MedianMs": -0.07135500000003958,
+    "StdDevMs": 51.79439449040486,
+    "MinimumMs": -89.33569999999986,
+    "P95Ms": 125.15589,
+    "MaximumMs": 135.78882000000021,
+    "WithinTwoFrames": 14
+  }
+]
