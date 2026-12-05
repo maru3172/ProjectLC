@@ -26,6 +26,8 @@ namespace ProjectLC.Battle
         [SerializeField,Range(.1f,.6f)] float impactGrowthPerLevel=.3f;
         [SerializeField,Range(.2f,.6f)] float comboImpactDuration=.36f;
         [SerializeField,Range(0,1)] float comboVolume=.65f;
+        [SerializeField,Range(.5f,1.5f)] float motionWeight=1;
+        [SerializeField,Range(0,1)] float combatVolume=.72f;
         [SerializeField,Range(.2f,.8f)] float turnFadeIn=.5f;
         [SerializeField,Range(.2f,1)] float turnHold=.42f;
         [SerializeField,Range(.25f,1)] float turnFadeOut=.65f;
@@ -64,14 +66,18 @@ namespace ProjectLC.Battle
                 comboEnergyLink.gameObject.SetActive(false);
             }
         }
-        AudioSource comboAudio;
+        [SerializeField,HideInInspector] AudioSource comboAudio,combatAudio;
         AudioClip comboTone;
         public bool IsTurnStartPlaying {get;private set;}
         public void BeginChain(){ChainLength=0;ComboLevel=0;comboTonePending=false;counterFollowups=0;}
         void SetChainLength(int length){ChainLength=length;ComboLevel=length>1?Mathf.Clamp(length-1,1,5):0;}
-        void PlayComboTone()
+        void EnsureComboAudio()
         {
             if(comboAudio==null){comboAudio=GetComponent<AudioSource>();if(comboAudio==null)comboAudio=gameObject.AddComponent<AudioSource>();comboAudio.playOnAwake=false;comboAudio.spatialBlend=0;}
+        }
+        void PlayComboTone()
+        {
+            EnsureComboAudio();
             if(comboTone==null)
             {
                 const int rate=22050;var samples=new float[rate/4];
@@ -87,6 +93,12 @@ namespace ProjectLC.Battle
         float floatingFontSize;
         readonly Dictionary<RectTransform, Vector3> positions = new Dictionary<RectTransform, Vector3>();
         readonly Dictionary<BattleIllustration, Color> colors = new Dictionary<BattleIllustration, Color>();
+        readonly Dictionary<RectTransform, Vector3> scales = new Dictionary<RectTransform, Vector3>();
+        readonly Dictionary<RectTransform, Quaternion> rotations = new Dictionary<RectTransform, Quaternion>();
+        readonly Dictionary<BattleIllustration, float> poses = new Dictionary<BattleIllustration, float>();
+        readonly Dictionary<BattleIllustration, float> hitPoses = new Dictionary<BattleIllustration, float>();
+        readonly Dictionary<BattleIllustration, float> defeats = new Dictionary<BattleIllustration, float>();
+        BattleImpactFeedback feedback;
         public void Configure(BattleIllustration travel, BattleIllustration hit, TMP_Text value, CanvasGroup group)
         { projectile=travel;impact=hit;floatingValue=value;floatingGroup=group;Cancel(); }
         void EnsureChainCaption()
@@ -186,6 +198,8 @@ namespace ProjectLC.Battle
             Vector3 startPoint=source!=null?source.TransformPoint(source.rect.center):targetPoint+Vector3.up*80;
             Vector3 sourceHome=source!=null?source.localPosition:Vector3.zero;
             Vector3 targetHome=victim.localPosition;
+            Vector3 sourceScale=source!=null?source.localScale:Vector3.one,targetScale=victim.localScale;
+            Quaternion sourceRotation=source!=null?source.localRotation:Quaternion.identity,targetRotation=victim.localRotation;
             Color targetColor=target.Illustration.color;
             Color tint=action.Effect==BattleEffect.Poison?BattleScreen.Hex("92D6A5")
                 :action.Effect==BattleEffect.Shield||action.Effect==BattleEffect.Energy?BattleScreen.Gold
@@ -201,35 +215,76 @@ namespace ProjectLC.Battle
             floatingValue.fontSize=floatingFontSize*(1+tier*.14f);
             if(chainVfx)tint=BattleChainFrame.TintFor(visualRank,ownTint);
             bool melee=action.Effect==BattleEffect.Slash||action.Effect==BattleEffect.Counter;
+            bool support=action.Effect==BattleEffect.Shield||action.Effect==BattleEffect.Buff||action.Effect==BattleEffect.Energy;
+            bool poisonTick=action.Effect==BattleEffect.Poison&&action.ActorIndex<0;
+            bool physicalHit=action.Damage>0||action.Absorbed>0;
+            int weightRank=action.EnemyActor?1:Mathf.Clamp(ChainLength,1,5),step=weightRank-1;
+            float direction=source!=null?Mathf.Sign(source.parent.InverseTransformVector(targetPoint-startPoint).x):1;
+            if(Mathf.Abs(direction)<.01f)direction=action.EnemyActor?-1:1;
+            float worldDirection=Mathf.Sign(targetPoint.x-startPoint.x);if(worldDirection==0)worldDirection=direction;
+            float preparation=.105f+step*.016f,release=.155f-step*.015f;
+            EnsureComboAudio();
+            if(combatAudio==null){combatAudio=gameObject.AddComponent<AudioSource>();combatAudio.outputAudioMixerGroup=comboAudio.outputAudioMixerGroup;}
+            feedback??=new BattleImpactFeedback(transform,combatAudio);
+            Vector3 back=new Vector3(-direction*(10+step*3),-5-step,0)*motionWeight;
+            float windupLean=(5+step*2)*motionWeight,strikeLean=(9+step*2)*motionWeight;
+            float poseStrength=.6f+step*.1f;
+            float castRelease=.35f+step*.075f;
             if(source!=null)
             {
-                yield return Tween(.13f,t=> { if(source!=null) source.localPosition=sourceHome+Vector3.up*(Mathf.Sin(t*Mathf.PI)*12); });
+                feedback.Sound(action.Effect,weightRank,combatVolume,true);
+                yield return Tween(preparation,t=>
+                {
+                    float p=Ease(t);
+                    Pose(source,sourceHome,sourceScale,sourceRotation,back*p,direction*windupLean*p,new Vector2(1+.055f*p,1-.075f*p));
+                    actor.Illustration.SetCombatPose(-direction*poseStrength*p);
+                    feedback.Charge(source.TransformPoint(source.rect.center+new Vector2(source.rect.width*.2f,source.rect.height*.1f)),tint,weightRank,p,melee,worldDirection);
+                });
             }
             if(melee&&source!=null)
             {
                 Vector3 displacement=targetPoint-startPoint;displacement.x-=Mathf.Sign(displacement.x)*100*source.lossyScale.y;
                 Vector3 local=source.parent.InverseTransformVector(displacement);
-                yield return Tween(combo?.23f-tier*.025f:.23f,t=> { if(source!=null) source.localPosition=sourceHome+local*Ease(t); });
+                yield return Tween(release,t=>
+                {
+                    float p=1-Mathf.Pow(1-t,3);
+                    Pose(source,sourceHome,sourceScale,sourceRotation,Vector3.Lerp(back,local,p),Mathf.Lerp(direction*windupLean,-direction*strikeLean,p),new Vector2(1+.08f*Mathf.Sin(t*Mathf.PI),1-.04f*Mathf.Sin(t*Mathf.PI)));
+                    actor.Illustration.SetCombatPose(direction*Mathf.Lerp(-poseStrength,poseStrength,p));
+                    feedback.Travel(startPoint,source.TransformPoint(source.rect.center),tint,weightRank,t,true);
+                });
             }
-            else if(action.Effect!=BattleEffect.Poison)
+            else if(!poisonTick)
             {
                 projectile.Kind=action.Effect==BattleEffect.Arrow?BattleIllustration.IllustrationKind.Arrow:BattleIllustration.IllustrationKind.Orb;
                 projectile.color=tint;projectile.gameObject.SetActive(true);
                 projectile.rectTransform.sizeDelta=(action.Effect==BattleEffect.Arrow?new Vector2(70,38):new Vector2(92,92))*(combo?1+tier*.2f:1);
                 projectile.rectTransform.rotation=Quaternion.Euler(0,0,Mathf.Atan2(targetPoint.y-startPoint.y,targetPoint.x-startPoint.x)*Mathf.Rad2Deg);
-                yield return Tween(combo?.3f-tier*.035f:.3f,t=> { if(projectile!=null) projectile.rectTransform.position=Vector3.Lerp(startPoint,targetPoint,Ease(t))+Vector3.up*(Mathf.Sin(t*Mathf.PI)*32); });
+                yield return Tween(.24f-step*.02f,t=>
+                {
+                    float p=1-Mathf.Pow(1-t,2);
+                    if(source!=null)
+                    {
+                        Pose(source,sourceHome,sourceScale,sourceRotation,back*(1-p),Mathf.Lerp(direction*windupLean,-direction*strikeLean*.45f,p),new Vector2(1,Mathf.Lerp(.925f,1,p)));
+                        actor.Illustration.SetCombatPose(direction*Mathf.Lerp(-poseStrength,castRelease,p));
+                    }
+                    projectile.rectTransform.position=Vector3.Lerp(startPoint,targetPoint,p)+Vector3.up*(Mathf.Sin(t*Mathf.PI)*(action.Effect==BattleEffect.Arrow?9:24));
+                    feedback.Travel(startPoint,projectile.rectTransform.position,tint,weightRank,t,false);
+                });
                 projectile.gameObject.SetActive(false);
             }
             bool defended=action.Absorbed>0;
             Color impactTint=defended?BattleScreen.Gold:tint;
             impact.Kind=defended||action.Effect==BattleEffect.Shield?BattleIllustration.IllustrationKind.Shield:melee?BattleIllustration.IllustrationKind.Slash:BattleIllustration.IllustrationKind.Burst;
             impact.color=impactTint;impact.rectTransform.position=targetPoint;impact.rectTransform.localRotation=Quaternion.identity;
-            impact.rectTransform.sizeDelta=Vector2.one*140*(combo?1+tier*impactGrowthPerLevel:1);impact.gameObject.SetActive(true);
+            impact.rectTransform.sizeDelta=Vector2.one*(125+step*14*impactGrowthPerLevel/.3f);impact.gameObject.SetActive(true);
+            feedback.Sound(action.Effect,weightRank,combatVolume,false,defended);
             string value=defended?"<size=28>방어 "+action.Absorbed+"</size>"+(action.Damage>0?"\n<color=#"+ColorUtility.ToHtmlStringRGB(tint)+">−"+action.Damage+"</color>":"")
                 :action.Damage>0?"−"+action.Damage:action.AppliedPower>0?"강화 +"+action.AppliedPower:action.Shield>0?"보호막 +"+action.Shield:action.AppliedCounter>0?"반격 "+action.AppliedCounter:"";
             if(!defended&&action.AppliedPoison>0)value+="\n<size=18>독 +"+action.AppliedPoison+"</size>";
             if(action.AppliedPower>0&&action.Shield>0)value+="\n<size=18>보호막 +"+action.Shield+"</size>";
             if(action.Shield>0&&action.AppliedCounter>0)value+="\n<size=18>반격 "+action.AppliedCounter+"</size>";
+            bool defeated=action.HealthAfter==0;
+            if(defeated)value+="\n<size=20>"+(action.EnemyTarget?"처치":"전투 불능")+"</size>";
             floatingValue.text=value;floatingValue.color=impactTint;floatingValue.rectTransform.position=targetPoint+Vector3.up*95;
             floatingValue.gameObject.SetActive(value.Length>0);floatingGroup.alpha=1;
             target.Health.text=$"{action.HealthAfter}<size=16> / {maximum}</size>";
@@ -239,7 +294,8 @@ namespace ProjectLC.Battle
             if(action.HealthAfter>0)target.ShowStatusAura(action.Shield>0||action.AppliedPower>0||action.AppliedCounter>0,
                 action.AppliedMark||action.AppliedVulnerable>0||action.AppliedPoison>0);
             else target.ClearStatusAura();
-            target.Status.text=action.BlockAfter>0?"보호막 "+action.BlockAfter:"";
+            target.Status.text=action.HealthAfter==0?"전투 불능":action.BlockAfter>0?"보호막 "+action.BlockAfter:"";
+            if(action.HealthAfter==0)target.Intent.text="";
             IsComboImpact=combo;
             if(combo)
             {
@@ -252,9 +308,45 @@ namespace ProjectLC.Battle
                 chainCaption.rectTransform.anchoredPosition=new Vector2(0,160);
                 if(comboTonePending){PlayComboTone();comboTonePending=false;}
             }
-            for(int i=0;i<comboWaves.Length;i++)comboWaves[i].gameObject.SetActive(i<waveCount);
-            for(int i=0;i<comboSparks.Length;i++)comboSparks[i].gameObject.SetActive(i<sparkCount);
-            yield return Tween(combo?Mathf.Max(action.PassiveName!=null?.58f:comboImpactDuration,.32f+tier*.035f):.24f,t=>
+            // Snap into a readable contact pose, hold it briefly, then release into directional recoil.
+            // This freezes only the staged action; health trails, HUD and global time remain independent.
+            float pushDirection=Mathf.Sign(victim.parent.InverseTransformVector(new Vector3(worldDirection,0,0)).x);
+            float damageWeight=Mathf.Clamp01((action.Damage+action.Absorbed)/(float)Mathf.Max(1,maximum)*2);
+            float recoil=(12+step*6+damageWeight*8)*motionWeight*(defended&&action.Damage==0?.35f:1)*(poisonTick?.3f:1);
+            float bend=(6+step*2.5f+damageWeight*4)*motionWeight;
+            bool bodyHit=physicalHit&&!poisonTick,brace=defended&&action.Damage==0;
+            if(brace)bend*=.35f;
+            float hitSquash=(.085f+step*.018f+damageWeight*.025f)*(brace?.45f:1);
+            Vector3 contactOffset=new Vector3(pushDirection*recoil*.3f,physicalHit?-3:0,0);
+            if(source!=null&&source==victim)Pose(source,sourceHome,sourceScale,sourceRotation,Vector3.zero,0,Vector2.one);
+            if(bodyHit)Pose(victim,targetHome,targetScale,targetRotation,contactOffset,-pushDirection*bend*.55f,new Vector2(1+hitSquash*.77f,1-hitSquash));
+            target.Illustration.SetCombatPose(bodyHit?-pushDirection*(defended?.3f:.65f):0);
+            target.Illustration.SetHitPose(bodyHit?pushDirection*(defended?.2f:.55f+step*.08f):0);
+            if(defeated)target.Illustration.SetDefeat(.12f,pushDirection);
+            if(physicalHit)target.Illustration.color=Color.Lerp(targetColor,defended?BattleScreen.Gold:BattleScreen.Paper,defended?.28f:.62f);
+            feedback.Impact(targetPoint,impactTint,weightRank,0,victim.parent.lossyScale.y,melee,defended,support,poisonTick,worldDirection);
+            floatingValue.rectTransform.localScale=Vector3.one*(1.12f+step*.025f);
+            for(int i=0;i<comboWaves.Length;i++)
+            {
+                var wave=comboWaves[i];wave.gameObject.SetActive(i<waveCount);if(i>=waveCount)continue;
+                wave.rectTransform.position=targetPoint;wave.rectTransform.sizeDelta=Vector2.one*(50+visualRank*5);
+                wave.color=new Color(tint.r,tint.g,tint.b,.12f+visualRank*.1f);
+            }
+            for(int i=0;i<comboSparks.Length;i++)
+            {
+                var spark=comboSparks[i];spark.gameObject.SetActive(i<sparkCount);if(i>=sparkCount)continue;
+                float angle=i*Mathf.PI*2/sparkCount+.3f;
+                spark.rectTransform.position=targetPoint+new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0)*28*victim.lossyScale.y;
+                spark.rectTransform.localScale=Vector3.one*(.6f+tier*.3f);spark.color=tint;
+            }
+            float contactHold=physicalHit&&!poisonTick?.025f+step*.014f+damageWeight*.018f:support?.018f:0;
+            yield return Tween(defeated?Mathf.Min(.045f,contactHold):contactHold,t=>{});
+            float reactionDuration=combo?Mathf.Max(action.PassiveName!=null?.58f:comboImpactDuration,.32f+tier*.035f):.29f;
+            if(defeated)reactionDuration=Mathf.Max(.34f,reactionDuration);
+            Vector3 strikePosition=source!=null?source.localPosition:Vector3.zero,strikeScale=source!=null?source.localScale:Vector3.one;
+            Quaternion strikeRotation=source!=null?source.localRotation:Quaternion.identity;
+            bool defeatSoundPlayed=false;
+            yield return Tween(reactionDuration,t=>
             {
                 if(chainVfx)
                 {
@@ -273,26 +365,85 @@ namespace ProjectLC.Battle
                     }
                     if(combo&&chainCaption!=null){var captionColor=chainCaption.color;captionColor.a=1-Mathf.SmoothStep(0,1,Mathf.Clamp01((t-.55f)/.45f));chainCaption.color=captionColor;chainCaption.rectTransform.anchoredPosition=new Vector2(0,160+8*t);}
                 }
-                if(victim!=null) victim.localPosition=targetHome+((action.Damage>0||defended)?Vector3.right*Mathf.Sin(t*Mathf.PI*(combo?8:6))*(1-t)*(defended&&action.Damage==0?4:combo?10+tier*4:10):Vector3.zero);
-                if(target.Illustration!=null) target.Illustration.color=Color.Lerp(targetColor,defended?BattleScreen.Gold:Color.white,Mathf.Sin(t*Mathf.PI)*(defended?.45f:.8f));
+                float drive=t<.24f?Mathf.Lerp(.3f,1,1-Mathf.Pow(1-t/.24f,3)):Mathf.Lerp(1,0,Fade((t-.24f)/.76f));
+                float settle=t>.7f?Mathf.Sin((t-.7f)/.3f*Mathf.PI)*.05f:0;
+                if(bodyHit)
+                {
+                    float compression=Mathf.Exp(-t*11);
+                    Pose(victim,targetHome,targetScale,targetRotation,new Vector3(pushDirection*recoil*(drive-settle),poisonTick?0:Mathf.Sin(t*Mathf.PI)*Mathf.Min(10,3+step*1.5f),0),-pushDirection*bend*drive,
+                        new Vector2(1+hitSquash*.77f*compression,1-hitSquash*compression));
+                    target.Illustration.SetCombatPose(-pushDirection*(defended?.3f:.65f)*(1-t));
+                    target.Illustration.SetHitPose(pushDirection*(defended?.2f:.55f+step*.08f)*drive);
+                }
+                else
+                {
+                    float lift=Mathf.Sin(t*Mathf.PI);
+                    Pose(victim,targetHome,targetScale,targetRotation,new Vector3(0,support?lift*(4+step):0,0),0,new Vector2(1-lift*.025f,1+lift*.04f));
+                }
+                if(defeated)
+                {
+                    float fall=Fade(Mathf.Clamp01(t/.92f));
+                    Pose(victim,targetHome,targetScale,targetRotation,new Vector3(pushDirection*(recoil*drive+14*fall),-8*fall,0),-pushDirection*(bend*drive+25*fall),
+                        new Vector2(1+.06f*fall,1-.08f*fall));
+                    target.Illustration.SetDefeat(Mathf.Lerp(.12f,1,fall),pushDirection);
+                    if(t>=.18f&&!defeatSoundPlayed){feedback.DefeatSound(combatVolume);defeatSoundPlayed=true;}
+                }
+                if(source!=null&&source!=victim&&!melee)
+                {
+                    Pose(source,sourceHome,sourceScale,sourceRotation,Vector3.zero,-direction*strikeLean*.45f*(1-Fade(t)),Vector2.one);
+                    actor.Illustration.SetCombatPose(direction*castRelease*(1-Fade(t)));
+                }
+                target.Illustration.color=Color.Lerp(targetColor,defended?BattleScreen.Gold:BattleScreen.Paper,Mathf.Exp(-t*10)*(physicalHit?(defended?.28f:.62f):.18f));
+                feedback.Impact(targetPoint,impactTint,weightRank,t,victim.parent.lossyScale.y,melee,defended,support,poisonTick,worldDirection);
+                if(defeated&&t>.22f)feedback.Defeat(targetPoint,tint,Mathf.Clamp01((t-.22f)/.78f),victim.parent.lossyScale.y);
+                if(defeated&&melee&&source!=null&&source!=victim)
+                {
+                    float recover=Fade(Mathf.Clamp01((t-.45f)/.55f));
+                    source.localPosition=Vector3.Lerp(strikePosition,sourceHome,recover);source.localRotation=Quaternion.Slerp(strikeRotation,sourceRotation,recover);source.localScale=Vector3.Lerp(strikeScale,sourceScale,recover);
+                    actor.Illustration.SetCombatPose(direction*poseStrength*(1-recover));
+                }
                 if(impact!=null) { impact.rectTransform.localScale=Vector3.one*Mathf.Lerp(defended?1:.7f,defended?1.18f:1.4f,t);impact.color=new Color(impactTint.r,impactTint.g,impactTint.b,1-t); }
                 if(floatingValue!=null) floatingValue.rectTransform.position=targetPoint+Vector3.up*(95+35*t);
+                floatingValue.rectTransform.localScale=Vector3.one*Mathf.Lerp(1.12f+step*.025f,1,Mathf.Clamp01(t*4));
             });
+            feedback.Hide();
             HideComboVfx();
             if(chainCaption!=null)chainCaption.gameObject.SetActive(false);
-            if(victim!=null) victim.localPosition=targetHome;if(target.Illustration!=null) target.Illustration.color=targetColor;
-            if(action.HealthAfter==0) target.Group.alpha=.35f;
-            if(melee&&source!=null)
+            Pose(victim,targetHome,targetScale,targetRotation,Vector3.zero,0,Vector2.one);target.Illustration.color=targetColor;target.Illustration.SetCombatPose(0);target.Illustration.SetHitPose(0);
+            if(defeated)
             {
-                var away=source.localPosition;yield return Tween(.2f,t=> { if(source!=null) source.localPosition=Vector3.Lerp(away,sourceHome,Ease(t)); });
+                // Completed defeat is persistent presentation state; cancellation of a later action must not revive its silhouette.
+                target.Illustration.SetDefeat(1,pushDirection);defeats[target.Illustration]=1;target.Group.alpha=.35f;
             }
-            yield return Tween(.17f,t=> { if(floatingGroup!=null) floatingGroup.alpha=1-t; });
+            if(melee&&source!=null&&!defeated)
+            {
+                var away=source.localPosition;var awayRotation=source.localRotation;var awayScale=source.localScale;
+                yield return Tween(.16f,t=>
+                {
+                    float p=1-Mathf.Pow(1-t,3);
+                    source.localPosition=Vector3.Lerp(away,sourceHome,p);source.localRotation=Quaternion.Slerp(awayRotation,sourceRotation,p);source.localScale=Vector3.Lerp(awayScale,sourceScale,p);
+                    actor.Illustration.SetCombatPose(direction*poseStrength*(1-p));
+                });
+            }
+            yield return Tween(defeated?.1f:.17f,t=> { if(floatingGroup!=null) floatingGroup.alpha=1-t; });
             impact.gameObject.SetActive(false);floatingValue.gameObject.SetActive(false);
         }
         void Remember(BattleIllustration graphic)
         {
             if(!positions.ContainsKey(graphic.rectTransform)) positions.Add(graphic.rectTransform,graphic.rectTransform.localPosition);
             if(!colors.ContainsKey(graphic)) colors.Add(graphic,graphic.color);
+            if(!scales.ContainsKey(graphic.rectTransform))scales.Add(graphic.rectTransform,graphic.rectTransform.localScale);
+            if(!rotations.ContainsKey(graphic.rectTransform))rotations.Add(graphic.rectTransform,graphic.rectTransform.localRotation);
+            if(!poses.ContainsKey(graphic))poses.Add(graphic,graphic.CombatPose);
+            if(!hitPoses.ContainsKey(graphic))hitPoses.Add(graphic,graphic.HitPose);
+            if(!defeats.ContainsKey(graphic))defeats.Add(graphic,graphic.DefeatProgress);
+        }
+        static void Pose(RectTransform body,Vector3 home,Vector3 scale,Quaternion rotation,Vector3 offset,float lean,Vector2 stretch)
+        {
+            // Keep feet anchored even with a top-left UI pivot or mirrored formation scale.
+            Vector3 feet=new Vector3(body.rect.center.x,body.rect.yMin+body.rect.height*.08f,0);
+            body.localScale=Vector3.Scale(scale,new Vector3(stretch.x,stretch.y,1));body.localRotation=rotation*Quaternion.Euler(0,0,lean);
+            body.localPosition=home+offset+rotation*Vector3.Scale(feet,scale)-body.localRotation*Vector3.Scale(feet,body.localScale);
         }
         static float Ease(float t)=>t*t*(3-2*t);
         static float Fade(float t){t=Mathf.Clamp01(t);return t*t*t*(t*(t*6-15)+10);}
@@ -306,14 +457,26 @@ namespace ProjectLC.Battle
             HideTurnStart();HideComboVfx();
             foreach(var item in positions) if(item.Key!=null) item.Key.localPosition=item.Value;positions.Clear();
             foreach(var item in colors) if(item.Key!=null) item.Key.color=item.Value;colors.Clear();
+            foreach(var item in scales)if(item.Key!=null)item.Key.localScale=item.Value;scales.Clear();
+            foreach(var item in rotations)if(item.Key!=null)item.Key.localRotation=item.Value;rotations.Clear();
+            foreach(var item in poses)if(item.Key!=null)item.Key.SetCombatPose(item.Value);poses.Clear();
+            foreach(var item in hitPoses)if(item.Key!=null)item.Key.SetHitPose(item.Value);hitPoses.Clear();
+            foreach(var item in defeats)if(item.Key!=null)item.Key.SetDefeat(item.Value);defeats.Clear();
+            feedback?.Cancel();
+            if(comboAudio!=null)comboAudio.Stop();
             if(projectile!=null) projectile.gameObject.SetActive(false);
             if(impact!=null) { impact.rectTransform.localScale=Vector3.one;impact.gameObject.SetActive(false); }
             if(floatingValue!=null) floatingValue.gameObject.SetActive(false);
             if(floatingValue!=null&&floatingFontSize>0)floatingValue.fontSize=floatingFontSize;
+            if(floatingValue!=null)floatingValue.rectTransform.localScale=Vector3.one;
             if(chainCaption!=null)chainCaption.gameObject.SetActive(false);
         }
-        void OnDisable()=>Cancel();
-        void OnDestroy(){if(comboTone!=null)Destroy(comboTone);}
+        void OnDisable()
+        {
+            Cancel();feedback?.Dispose();feedback=null;
+            if(comboTone!=null){Destroy(comboTone);comboTone=null;}
+        }
+        void OnDestroy(){feedback?.Dispose();if(comboTone!=null)Destroy(comboTone);}
     }
 }
 

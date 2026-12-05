@@ -551,6 +551,7 @@ namespace ProjectLC.Battle
             if(unit.Counter>0)status+=$"  반격 {unit.Counter}";
             if(unit.Marked)status+="  표식";if(unit.Vulnerable>0)status+=$"  취약 {unit.Vulnerable}";if(unit.Poison>0)status+=$"  독 {unit.Poison}";
             v.Status.text=status.Trim();v.Group.alpha=unit.IsAlive?1:.35f;
+            v.Illustration.SetDefeat(unit.IsAlive?0:1);
             v.SyncStatusAura(unit);
             if(!enemy){v.Intent.text="";v.Illustration.Kind=unit.Archetype==0?BattleIllustration.IllustrationKind.Knight:unit.Archetype==1?BattleIllustration.IllustrationKind.Ranger:BattleIllustration.IllustrationKind.Mage;v.Illustration.color=Hex(unit.ColorHex);}
             if(enemy)

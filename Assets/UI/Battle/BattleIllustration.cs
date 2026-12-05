@@ -8,15 +8,43 @@ namespace ProjectLC.Battle
     [AddComponentMenu("ProjectLC/Battle/Battle Illustration")]
     public sealed class BattleIllustration : MaskableGraphic
     {
-        public enum IllustrationKind { Forest, Knight, Ranger, Mage, Wolf, Sentinel, Wraith, Sword, Bow, Star, Shield, Slash, Burst, Orb, Arrow, Check, Ring, Buff, Debuff, AuraGlow }
+        public enum IllustrationKind { Forest, Knight, Ranger, Mage, Wolf, Sentinel, Wraith, Sword, Bow, Star, Shield, Slash, Burst, Orb, Arrow, Check, Ring, Buff, Debuff, AuraGlow, Sweep, Streak }
         [SerializeField] IllustrationKind kind;
         public IllustrationKind Kind { get => kind; set { kind = value; SetVerticesDirty(); } }
         VertexHelper mesh;
         Rect bounds;
+        float combatPose,hitPose,defeatProgress,defeatDirection=1;
+        bool posingWeapon;
+        // Only battlefield portraits receive poses; card illustrations keep their original mesh.
+        public void SetCombatPose(float value)
+        {value=Mathf.Clamp(value,-1,1);if(combatPose==value||value!=0&&Mathf.Abs(combatPose-value)<.0001f)return;combatPose=value;SetVerticesDirty();}
+        public float CombatPose=>combatPose;
+        public float HitPose=>hitPose;
+        public void SetHitPose(float value)
+        {value=Mathf.Clamp(value,-1,1);if(hitPose==value||value!=0&&Mathf.Abs(hitPose-value)<.0001f)return;hitPose=value;SetVerticesDirty();}
+        public float DefeatProgress=>defeatProgress;
+        public void SetDefeat(float value,float direction=0)
+        {
+            value=Mathf.Clamp01(value);
+            if(direction!=0)defeatDirection=Mathf.Sign(direction);
+            if(value==0)defeatDirection=1;
+            if(defeatProgress==value)return;defeatProgress=value;SetVerticesDirty();
+        }
 
         protected override void OnPopulateMesh(VertexHelper vh)
         {
-            vh.Clear(); mesh = vh; bounds = rectTransform.rect;
+            vh.Clear(); mesh = vh; bounds = rectTransform.rect;posingWeapon=false;
+            if(kind==IllustrationKind.Sweep)
+            {
+                for(int i=0;i<24;i++)
+                {
+                    float t=i/24f,a=Mathf.Lerp(-120,100,t)*Mathf.Deg2Rad,b=Mathf.Lerp(-120,100,(i+1)/24f)*Mathf.Deg2Rad;
+                    var tint=color;tint.a*=Mathf.Sin(t*Mathf.PI);
+                    Line(.5f+Mathf.Cos(a)*.43f,.5f+Mathf.Sin(a)*.43f,.5f+Mathf.Cos(b)*.43f,.5f+Mathf.Sin(b)*.43f,.012f+.065f*Mathf.Sin(t*Mathf.PI),tint);
+                }
+                return;
+            }
+            if(kind==IllustrationKind.Streak){Poly(color,.02f,.48f,.79f,.38f,.99f,.5f,.79f,.62f);return;}
             if (kind == IllustrationKind.AuraGlow) { AuraGlow(); return; }
             if (kind == IllustrationKind.Buff || kind == IllustrationKind.Debuff)
             {
@@ -68,18 +96,25 @@ namespace ProjectLC.Battle
             {
                 Poly(color,.32f,.84f,.52f,1f,.68f,.84f);
                 Poly(dark,.18f,.05f,.81f,.05f,.6f,.59f,.4f,.59f);
-                Quad(.79f,.14f,.025f,.75f,color); Star(.8f,.87f,.095f,Color.Lerp(color,Color.white,.4f));
+                posingWeapon=true;
+                Quad(.62f,.47f,.18f,.05f,color);Quad(.79f,.14f,.025f,.75f,color); Star(.8f,.87f,.095f,Color.Lerp(color,Color.white,.4f));
+                posingWeapon=false;
             }
             else if (kind == IllustrationKind.Ranger)
             {
                 Poly(dark,.3f,.76f,.54f,.98f,.7f,.75f,.49f,.81f);
+                posingWeapon=true;
                 Quad(.63f,.47f,.2f,.05f,color); Poly(color,.81f,.8f,.95f,.61f,.95f,.34f,.81f,.2f,.87f,.49f);
-                Line(.83f,.78f,.83f,.21f,.008f,Color.white);
+                float draw=Mathf.Max(0,-combatPose)*.19f;
+                Line(.83f,.78f,.83f-draw,.49f,.008f,Color.Lerp(color,Color.white,.65f));
+                Line(.83f-draw,.49f,.83f,.21f,.008f,Color.Lerp(color,Color.white,.65f));
+                Line(.65f-draw,.48f,.83f-draw,.49f,.025f,color);
+                posingWeapon=false;
             }
             else
             {
                 Poly(Color.Lerp(color,Color.white,.3f),.32f,.71f,.63f,.71f,.68f,.46f,.34f,.43f);
-                Sword(.82f,.22f,.65f);
+                posingWeapon=true;Quad(.61f,.48f,.19f,.055f,color);Sword(.82f,.22f,.65f);posingWeapon=false;
                 Poly(dark,.15f,.58f,.35f,.63f,.44f,.55f,.39f,.27f,.29f,.16f,.15f,.29f);
                 Line(.27f,.55f,.27f,.27f,.015f,color);
             }
@@ -130,11 +165,13 @@ namespace ProjectLC.Battle
         {
             Color dark=Color.Lerp(color,Color.black,.3f);
             Poly(dark,.12f,.3f,.24f,.57f,.65f,.55f,.84f,.37f,.71f,.27f,.3f,.26f);
-            Poly(color,.63f,.53f,.7f,.76f,.77f,.64f,.92f,.6f,1f,.47f,.84f,.43f);
-            Poly(dark,.23f,.36f,.32f,.3f,.25f,.08f,.14f,.08f);
-            Poly(dark,.65f,.33f,.76f,.3f,.85f,.08f,.71f,.08f);
+            posingWeapon=true;Poly(color,.63f,.53f,.7f,.76f,.77f,.64f,.92f,.6f,1f,.47f,.84f,.43f);
+            if(Mathf.Abs(combatPose)>.05f)Poly(dark,.87f,.5f,1f,.47f,.87f,.46f-Mathf.Abs(combatPose)*.08f);
+            Ellipse(.83f,.57f,.017f,.014f,new Color(.98f,.62f,.3f));posingWeapon=false;
+            float stride=combatPose*.1f;
+            Poly(dark,.23f,.36f,.32f,.3f,.25f-stride,.08f,.14f-stride,.08f);
+            Poly(dark,.65f,.33f,.76f,.3f,.85f+stride,.08f,.71f+stride,.08f);
             Poly(color,.2f,.49f,.03f,.7f,.08f,.4f,.21f,.3f);
-            Ellipse(.83f,.57f,.017f,.014f,new Color(.98f,.62f,.3f));
         }
         void Sword(float x,float y,float height)
         {
@@ -176,7 +213,28 @@ namespace ProjectLC.Battle
             for(int i=0;i<points.Length;i+=2) Vertex(points[i],points[i+1],tint);
             for(int i=1;i<points.Length/2-1;i++) mesh.AddTriangle(start,start+i,start+i+1);
         }
-        void Vertex(float x,float y,Color tint) => mesh.AddVert(new Vector3(bounds.x+x*bounds.width,bounds.y+y*bounds.height),tint,Vector2.zero);
+        void Vertex(float x,float y,Color tint)
+        {
+            if(posingWeapon&&Mathf.Abs(combatPose)>.0001f)
+            {
+                float degrees=kind==IllustrationKind.Ranger?12:kind==IllustrationKind.Mage||kind==IllustrationKind.Wraith||kind==IllustrationKind.Wolf?25:58;
+                float a=-combatPose*degrees*Mathf.Deg2Rad,dx=(x-.66f)*bounds.width,dy=(y-.49f)*bounds.height;
+                x=.66f+(dx*Mathf.Cos(a)-dy*Mathf.Sin(a))/Mathf.Max(.01f,bounds.width);
+                y=.49f+(dx*Mathf.Sin(a)+dy*Mathf.Cos(a))/Mathf.Max(.01f,bounds.height);
+            }
+            if(Mathf.Abs(hitPose)>.0001f)
+            {
+                float upper=Mathf.SmoothStep(0,1,(y-.2f)/.65f);
+                x+=hitPose*.12f*upper*upper;y-=Mathf.Abs(hitPose)*.075f*upper;
+            }
+            if(defeatProgress>0)
+            {
+                float fall=Mathf.SmoothStep(0,1,Mathf.Clamp01((defeatProgress-.1f)/.75f));
+                x+=defeatDirection*(y-.08f)*fall*.28f;y=.08f+(y-.08f)*(1-fall*.82f);
+                tint.a*=1-Mathf.SmoothStep(0,1,Mathf.Clamp01((defeatProgress-.25f)/.75f));
+            }
+            mesh.AddVert(new Vector3(bounds.x+x*bounds.width,bounds.y+y*bounds.height),tint,Vector2.zero);
+        }
     }
 }
 
