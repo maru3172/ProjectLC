@@ -7,6 +7,8 @@ using UnityEngine;
 
 namespace ProjectLC.Battle
 {
+    // The only static is deterministic synthesized tone data (no Unity object references); reuse across sessions is intended.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public sealed class BattleEffects : MonoBehaviour
     {
         [Serializable] public sealed class DrawCard
@@ -75,16 +77,36 @@ namespace ProjectLC.Battle
         {
             if(comboAudio==null){comboAudio=GetComponent<AudioSource>();if(comboAudio==null)comboAudio=gameObject.AddComponent<AudioSource>();comboAudio.playOnAwake=false;comboAudio.spatialBlend=0;}
         }
+        static float[] comboSamples;
+        void EnsureComboTone()
+        {
+            if(comboTone!=null)return;
+            const int rate=22050;
+            if(comboSamples==null)
+            {
+                var samples=new float[rate/4];
+                for(int i=0;i<samples.Length;i++){float time=(float)i/rate;float note=time<.08f?523.25f:time<.16f?659.25f:783.99f;float local=time<.16f?time%.08f:time-.16f;float length=time<.16f?.08f:.09f;float envelope=Mathf.Min(Mathf.Clamp01(local/.005f),Mathf.Clamp01((length-local)/.025f));samples[i]=Mathf.Sin(local*note*Mathf.PI*2)*envelope*.16f;}
+                comboSamples=samples;
+            }
+            comboTone=AudioClip.Create("CardCombo",comboSamples.Length,1,rate,false);comboTone.SetData(comboSamples,0);
+        }
         void PlayComboTone()
         {
-            EnsureComboAudio();
-            if(comboTone==null)
-            {
-                const int rate=22050;var samples=new float[rate/4];
-                for(int i=0;i<samples.Length;i++){float time=(float)i/rate;float note=time<.08f?523.25f:time<.16f?659.25f:783.99f;float local=time<.16f?time%.08f:time-.16f;float length=time<.16f?.08f:.09f;float envelope=Mathf.Min(Mathf.Clamp01(local/.005f),Mathf.Clamp01((length-local)/.025f));samples[i]=Mathf.Sin(local*note*Mathf.PI*2)*envelope*.16f;}
-                comboTone=AudioClip.Create("CardCombo",samples.Length,1,rate,false);comboTone.SetData(samples,0);
-            }
+            EnsureComboAudio();EnsureComboTone();
             int tier=Mathf.Max(1,ComboLevel);comboAudio.pitch=1+(tier-1)*.12f;comboAudio.PlayOneShot(comboTone,comboVolume*(.65f+tier*.1f));
+        }
+        void EnsureFeedback()
+        {
+            EnsureComboAudio();
+            if(combatAudio==null){combatAudio=gameObject.AddComponent<AudioSource>();combatAudio.outputAudioMixerGroup=comboAudio.outputAudioMixerGroup;}
+            feedback??=new BattleImpactFeedback(transform,combatAudio);
+        }
+        // Build the audio clips, VFX pool and combo caption while the battle screen opens,
+        // not on the first hit where the work showed up as a 12-15 ms hitch.
+        void OnEnable()
+        {
+            if(!Application.isPlaying||floatingValue==null)return;
+            EnsureFeedback();EnsureComboTone();EnsureChainCaption();
         }
         [SerializeField] BattleIllustration projectile, impact;
         [SerializeField] TMP_Text floatingValue;
@@ -223,9 +245,7 @@ namespace ProjectLC.Battle
             if(Mathf.Abs(direction)<.01f)direction=action.EnemyActor?-1:1;
             float worldDirection=Mathf.Sign(targetPoint.x-startPoint.x);if(worldDirection==0)worldDirection=direction;
             float preparation=.105f+step*.016f,release=.155f-step*.015f,travelDuration=.24f-step*.02f;
-            EnsureComboAudio();
-            if(combatAudio==null){combatAudio=gameObject.AddComponent<AudioSource>();combatAudio.outputAudioMixerGroup=comboAudio.outputAudioMixerGroup;}
-            feedback??=new BattleImpactFeedback(transform,combatAudio);
+            EnsureFeedback();
             Vector3 back=new Vector3(-direction*(10+step*3),-5-step,0)*motionWeight;
             float windupLean=(5+step*2)*motionWeight,strikeLean=(9+step*2)*motionWeight;
             float poseStrength=.6f+step*.1f;

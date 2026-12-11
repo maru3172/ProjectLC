@@ -19,6 +19,7 @@ namespace ProjectLC.Battle
             public bool Visible => Applied || RetainedAfterVictory;
             public bool IsLinked => Visible && ChainLength>0;
         }
+        static readonly string[] ComboSeparator={" + "};
         public Step[] Steps {get;}
         public int ChainLength {get;private set;}
         public int ComboCount => ChainLength;
@@ -31,6 +32,8 @@ namespace ProjectLC.Battle
         {
             var cards=queue.ToArray();Steps=cards.Select(_=>new Step()).ToArray();
             var copy=state.CopyForPreview();
+            // Joined into the step strings right away, so one pair of lists serves every step.
+            var labels=new List<string>();var passives=new List<string>();
             int previous=-1,plannedChain=copy.ChainLength;ChainLength=copy.ChainLength;
             for(int i=0;i<cards.Length;i++)
             {
@@ -60,7 +63,7 @@ namespace ProjectLC.Battle
                 if(!step.IsLinked)previous=-1;
                 if(previous>=0){step.Sources.Add(previous);Steps[previous].Consumers.Add(i);}
                 previous=step.IsLinked?i:-1;
-                var labels=new List<string>();var passives=new List<string>();
+                labels.Clear();passives.Clear();
                 foreach(var action in copy.DrainActions())
                 {
                     if(action.PassiveName!=null&&!passives.Contains(action.PassiveName))passives.Add(action.PassiveName);
@@ -72,7 +75,8 @@ namespace ProjectLC.Battle
                     step.BaseDamage+=action.AttackDamage-action.BonusDamage;
                     step.Damage+=action.AttackDamage;step.BonusDamage+=action.BonusDamage;
                     if(action.EnemyTarget){step.HealthDamage+=action.Damage;if(action.HealthAfter==0)step.Kills++;}
-                    foreach(var label in (action.Combo??"").Split(new[]{" + "},StringSplitOptions.RemoveEmptyEntries))
+                    if(string.IsNullOrEmpty(action.Combo))continue;
+                    foreach(var label in action.Combo.Split(ComboSeparator,StringSplitOptions.RemoveEmptyEntries))
                         if(!labels.Contains(label))labels.Add(label);
                 }
                 step.Passive=string.Join(" · ",passives);step.Combo=string.Join(" + ",labels);

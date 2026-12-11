@@ -10,7 +10,8 @@ namespace ProjectLC.Battle
     {
         public enum IllustrationKind { Forest, Knight, Ranger, Mage, Wolf, Sentinel, Wraith, Sword, Bow, Star, Shield, Slash, Burst, Orb, Arrow, Check, Ring, Buff, Debuff, AuraGlow, Sweep, Streak }
         [SerializeField] IllustrationKind kind;
-        public IllustrationKind Kind { get => kind; set { kind = value; SetVerticesDirty(); } }
+        // Render() reassigns every portrait and icon; an unchanged kind must not rebuild the mesh.
+        public IllustrationKind Kind { get => kind; set { if (kind == value) return; kind = value; SetVerticesDirty(); } }
         VertexHelper mesh;
         Rect bounds;
         float combatPose,hitPose,defeatProgress,defeatDirection=1;

@@ -97,9 +97,18 @@ namespace ProjectLC.Battle
                 Draw(chips[i],point+offset,Vector2.one*Mathf.Lerp(11,2,t)*scale,Alpha(tint,fade*.75f),40+i*25+t*50);
             }
         }
+        // Synthesis is deterministic (fixed seeds), so the samples are computed once per session and
+        // every battle only wraps them in fresh clips instead of re-synthesizing ~240 KB on the first hit.
+        static readonly float[][] cachedSamples=new float[9][];
+        const int SampleRate=22050;
         static AudioClip Synthesize(int kind)
         {
-            const int rate=22050;float length=kind==8?.34f:kind==6?.14f:kind==7?.19f:kind==3?.28f:kind==4?.3f:.23f;
+            var data=cachedSamples[kind]??=SynthesizeSamples(kind);
+            var clip=AudioClip.Create("BattleFeel"+kind,data.Length,1,SampleRate,false);clip.SetData(data,0);return clip;
+        }
+        static float[] SynthesizeSamples(int kind)
+        {
+            const int rate=SampleRate;float length=kind==8?.34f:kind==6?.14f:kind==7?.19f:kind==3?.28f:kind==4?.3f:.23f;
             var data=new float[Mathf.RoundToInt(rate*length)];var noise=new System.Random(1709+kind);float low=0,phase=0;
             for(int i=0;i<data.Length;i++)
             {
@@ -115,7 +124,7 @@ namespace ProjectLC.Battle
                     Mathf.Sin(phase)*.55f+low*(kind==1?.75f:.6f)+n*Mathf.Exp(-t*100)*.2f;
                 data[i]=Mathf.Clamp(sample*envelope*.65f,-.85f,.85f);
             }
-            var clip=AudioClip.Create("BattleFeel"+kind,data.Length,1,rate,false);clip.SetData(data,0);return clip;
+            return data;
         }
         public void Hide()
         {glow.gameObject.SetActive(false);core.gameObject.SetActive(false);sweep.gameObject.SetActive(false);foreach(var item in streaks)item.gameObject.SetActive(false);foreach(var item in chips)item.gameObject.SetActive(false);}

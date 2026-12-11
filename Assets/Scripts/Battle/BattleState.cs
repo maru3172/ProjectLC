@@ -98,8 +98,11 @@ namespace ProjectLC.Battle
         };
 
         readonly Random random;
-        readonly Dictionary<string,BattleCard> ownedCards=new Dictionary<string,BattleCard>();
-        readonly List<BattleCard>[] decks={new List<BattleCard>(),new List<BattleCard>(),new List<BattleCard>()};
+        // Filled once by the public constructor and never mutated afterwards, so previews share them.
+        readonly Dictionary<string,BattleCard> ownedCards;
+        readonly List<BattleCard>[] decks;
+        // Preview copies are discarded after BattleForecast reads their actions; nobody reads their log.
+        readonly bool preview;
         public BattleCard ResolveCard(string id)=>id!=null&&ownedCards.TryGetValue(id,out var card)?card:FindCard(id);
         readonly List<BattleAction> actions = new List<BattleAction>();
         public BattleAction[] DrainActions() { var result = actions.ToArray(); actions.Clear(); return result; }
@@ -116,6 +119,7 @@ namespace ProjectLC.Battle
 
         public BattleState(int? seed=null,BattleLoadout loadout=null)
         {
+            ownedCards=new Dictionary<string,BattleCard>();decks=new[]{new List<BattleCard>(),new List<BattleCard>(),new List<BattleCard>()};
             loadout=(loadout??new BattleLoadout()).Clone();
             if(!loadout.Validate(out var reason))throw new ArgumentException(reason,nameof(loadout));
             random=seed.HasValue?new Random(seed.Value):new Random();Heroes=new BattleUnit[3];
@@ -136,13 +140,13 @@ namespace ProjectLC.Battle
         // Replay previews on an isolated copy so costs, defeat and target validity use the real rules.
         BattleState(BattleState source)
         {
-            random = new Random(0);
+            random = new Random(0); preview = true;
             Heroes = source.Heroes.Select(CloneUnit).ToArray();
             Enemies = source.Enemies.Select(CloneUnit).ToArray();
             Turn = source.Turn; Wave = source.Wave; Energy = source.Energy; Phase = source.Phase; ChainLength=source.ChainLength;
-            foreach (var pair in source.ownedCards) ownedCards.Add(pair.Key, pair.Value);
-            for (int i = 0; i < Heroes.Length; i++) { decks[i].AddRange(source.decks[i]); Hands[i].AddRange(source.Hands[i]); }
-            used.UnionWith(source.used); Log.AddRange(source.Log);
+            ownedCards = source.ownedCards; decks = source.decks;
+            for (int i = 0; i < Heroes.Length; i++) Hands[i].AddRange(source.Hands[i]);
+            used.UnionWith(source.used);
         }
         static BattleUnit CloneUnit(BattleUnit unit) => new BattleUnit {
             Name=unit.Name, Role=unit.Role, CharacterId=unit.CharacterId, CombatRole=unit.CombatRole, ColorHex=unit.ColorHex,
@@ -375,7 +379,7 @@ namespace ProjectLC.Battle
             foreach (var h in Heroes) { h.Block = 0; h.Counter = 0; h.Power = 0; }
             Phase = BattlePhase.Player; Spawn(); Deal(); Say(WaveNames[Wave] + "에 진입했습니다."); return true;
         }
-        void Say(string message) { Log.Insert(0, message); if (Log.Count > 35) Log.RemoveAt(35); }
+        void Say(string message) { if (preview) return; Log.Insert(0, message); if (Log.Count > 35) Log.RemoveAt(35); }
     }
 }
 

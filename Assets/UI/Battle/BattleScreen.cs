@@ -10,7 +10,8 @@ using UnityEngine.UI;
 
 namespace ProjectLC.Battle
 {
-    [DisallowMultipleComponent]
+    // Statics are parsed colors only (no Unity object references); keeping them across Play Mode sessions is intended.
+    [DisallowMultipleComponent, Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public sealed class BattleScreen : MonoBehaviour
     {
         [Serializable] public sealed class UnitView
@@ -139,6 +140,9 @@ namespace ProjectLC.Battle
             public TMP_Text[] ModalOptionLabels;
             public UnityEngine.UI.Image[] RouteNodes;
         }
+        // Render() asks for the same handful of hex colors every call; parse each string once.
+        // Declared before the color fields below because static initializers run in source order.
+        static readonly Dictionary<string,Color> hexColors=new Dictionary<string,Color>();
         public static readonly Color Gold=Hex("D7B778"),Paper=Hex("ECE6D8"),Muted=Hex("ACB8B5");
         public static readonly Color[] HeroColors={Hex("DAA07B"),Hex("8CC5AA"),Hex("B7A4DD")};
         [SerializeField] Bindings view;
@@ -153,6 +157,13 @@ namespace ProjectLC.Battle
         GameObject focusBeforeModal;
         Coroutine resolution,handMotion;
         bool handVisible;
+        // Last forecast Render() displayed, reused by hover-only refreshes.
+        BattleForecast shownForecast;
+        BattleState shownState;
+        int shownQueued=-1,shownEnergy;
+        bool focusOnly;
+        readonly HashSet<int> related=new HashSet<int>();
+        readonly Stack<int> relatedWork=new Stack<int>();
         public BattleState State=>state;
         public BattlePlan Plan=>plan;
         public int ActiveHero=>activeHero;
@@ -161,7 +172,11 @@ namespace ProjectLC.Battle
         public string SelectedCard=>pendingCard??(plan!=null&&selectedQueued>=0&&selectedQueued<plan.Cards.Count?plan.Cards[selectedQueued].CardId:null);
         public bool ModalOpen=>view!=null&&view.Modal!=null&&view.Modal.activeSelf;
         public void Configure(Bindings bindings)=>view=bindings;
-        public static Color Hex(string value) {ColorUtility.TryParseHtmlString("#"+value,out var color);return color;}
+        public static Color Hex(string value)
+        {
+            if(value!=null&&hexColors.TryGetValue(value,out var cached))return cached;
+            ColorUtility.TryParseHtmlString("#"+value,out var color);if(value!=null)hexColors[value]=color;return color;
+        }
         void OnEnable()
         {
             if(view==null||view.EndTurn==null||view.HandTray==null) return;
@@ -307,7 +322,7 @@ namespace ProjectLC.Battle
         {
             if(view.AimArrow==null)return;
             bool aiming=!IsPresenting&&!ModalOpen&&(pendingCard!=null||retargeting);
-            view.AimArrow.gameObject.SetActive(aiming);if(!aiming)return;
+            if(view.AimArrow.gameObject.activeSelf!=aiming)view.AimArrow.gameObject.SetActive(aiming);if(!aiming)return;
             var mouse=Mouse.current;if(mouse==null)return;Vector3 from;
             if(pendingCard!=null)
             {
@@ -425,8 +440,12 @@ namespace ProjectLC.Battle
             }
             }
             view.QueueDropArea.gameObject.SetActive(handVisible||plan.Cards.Count>0);
-            var forecast=new BattleForecast(state,plan.Cards);
-            int highest=forecast.Steps.Select(s=>s.ChainLength).DefaultIfEmpty(0).Max();float bonus=forecast.Steps.Select(s=>s.ChainBonusPercent).DefaultIfEmpty(0).Max();
+            // Hover only changes outline emphasis; reuse the forecast of the unchanged queue and skip hand combos.
+            bool reuse=focusOnly&&shownForecast!=null&&shownState==state&&shownQueued==plan.Cards.Count&&shownEnergy==plan.AvailableEnergy;
+            var forecast=reuse?shownForecast:new BattleForecast(state,plan.Cards);
+            shownForecast=forecast;shownState=state;shownQueued=plan.Cards.Count;shownEnergy=plan.AvailableEnergy;
+            int highest=0;float bonus=0;
+            foreach(var s in forecast.Steps){highest=Math.Max(highest,s.ChainLength);bonus=Math.Max(bonus,s.ChainBonusPercent);}
             view.QueueCount.text=$"행동 큐  {plan.Cards.Count}/{BattlePlan.MaxQueuedCards}"+(highest>1?$"  ·  {highest}연계 준비"+(bonus>0?$"  ·  효과 최대 +{bonus}%":""):"");
             if(view.QueueDropArea.sizeDelta.y<180)
             {
@@ -437,13 +456,18 @@ namespace ProjectLC.Battle
             var queueViewport=(RectTransform)view.QueueContent.parent;queueViewport.sizeDelta=new Vector2(queueViewport.sizeDelta.x,144);
             view.QueueContent.sizeDelta=new Vector2(1240,144);
             int focus=hoveredQueue>=0&&hoveredQueue<plan.Cards.Count?hoveredQueue:selectedQueued;
-            var related=new HashSet<int>();
+            related.Clear();
             if(focus>=0&&focus<forecast.Steps.Length)
             {
-                var work=new Stack<int>();work.Push(focus);
-                while(work.Count>0){int next=work.Pop();if(!related.Add(next))continue;foreach(int index in forecast.Steps[next].Sources.Concat(forecast.Steps[next].Consumers))work.Push(index);}
+                relatedWork.Clear();relatedWork.Push(focus);
+                while(relatedWork.Count>0)
+                {
+                    int next=relatedWork.Pop();if(!related.Add(next))continue;
+                    foreach(int index in forecast.Steps[next].Sources)relatedWork.Push(index);
+                    foreach(int index in forecast.Steps[next].Consumers)relatedWork.Push(index);
+                }
             }
-            RenderHandCombos();
+            if(!reuse)RenderHandCombos();
             for(int i=0;i<view.QueueCards.Length;i++)
             {
                 var slot=view.QueueCards[i];slot.Button.gameObject.SetActive(true);
@@ -479,7 +503,8 @@ namespace ProjectLC.Battle
         }
         public void HoverQueue(int index)
         {
-            if(IsPresenting||ModalOpen)return;hoveredQueue=index;Render(false);
+            if(IsPresenting||ModalOpen)return;hoveredQueue=index;
+            focusOnly=true;try{Render(false);}finally{focusOnly=false;}
         }
         void RenderHandCombos()
         {
@@ -488,24 +513,28 @@ namespace ProjectLC.Battle
                 var slot=view.Cards[i];if(!slot.Root.activeSelf||slot.Combo==null)continue;
                 var card=state.ResolveCard(visibleCards[i]);
                 Color? ownTint=card.StartsChain?BattleChainFrame.StarterTint:(Color?)null;
-                slot.Type.text=CardTypeLabel(card);slot.Type.color=ownTint??Gold;slot.Name.color=ownTint??Gold;
-                slot.Outline.enabled=false;slot.Outline.effectDistance=Vector2.one*2;slot.Combo.text="";slot.Icon.rectTransform.localScale=Vector3.one;
-                slot.SetChain(card.StartsChain?1:0,card.StartsChain,ownTint);slot.Combo.fontSize=17;
-                slot.Accent.color=card.IsCommon?Gold:Hex(state.Heroes[card.Hero].ColorHex);
-                slot.Icon.color=slot.Accent.color;
-                if(!plan.CanAdd(card.Id))continue;
+                // Work out the final preview first and assign each property once. Resetting the combo text and
+                // chain frame before re-applying the same values re-dirtied the text and toggled the frame object.
                 BattleForecast.Step best=null;
-                int count=card.Target==CardTarget.Enemy?state.Enemies.Length:card.Target==CardTarget.Ally?state.Heroes.Length:1;
-                for(int target=0;target<count;target++)
+                if(plan.CanAdd(card.Id))
                 {
-                    if(card.Target==CardTarget.Enemy&&!state.Enemies[target].IsAlive||card.Target==CardTarget.Ally&&!state.Heroes[target].IsAlive)continue;
-                    var next=new BattleForecast(state,plan.Cards.Concat(new[]{new QueuedCard(card.Id,target)})).Steps.Last();
-                    if(best==null||next.Applied&&!best.Applied||next.Applied==best.Applied&&(next.ChainLength*1000+next.BonusDamage*10+next.HealthDamage>best.ChainLength*1000+best.BonusDamage*10+best.HealthDamage))best=next;
+                    int count=card.Target==CardTarget.Enemy?state.Enemies.Length:card.Target==CardTarget.Ally?state.Heroes.Length:1;
+                    for(int target=0;target<count;target++)
+                    {
+                        if(card.Target==CardTarget.Enemy&&!state.Enemies[target].IsAlive||card.Target==CardTarget.Ally&&!state.Heroes[target].IsAlive)continue;
+                        var next=new BattleForecast(state,plan.Cards.Concat(new[]{new QueuedCard(card.Id,target)})).Steps.Last();
+                        if(best==null||next.Applied&&!best.Applied||next.Applied==best.Applied&&(next.ChainLength*1000+next.BonusDamage*10+next.HealthDamage>best.ChainLength*1000+best.BonusDamage*10+best.HealthDamage))best=next;
+                    }
                 }
-                if(best==null||!best.Visible)continue;
-                slot.Combo.text=(card.StartsChain?"연계 시작":"연계 카드")+(best.ChainLength>1?$" · <b>{best.ChainLength}연계</b>"+(best.ChainBonusPercent>0?$" +{best.ChainBonusPercent:0.#}%":""):"")+"\n"+StrengthPreview(card,best,false);
-                slot.Combo.color=BattleChainFrame.TintFor(best.ChainLength,ownTint);slot.Outline.enabled=false;
-                slot.SetChain(best.ChainLength,card.StartsChain||best.ChainLength>1,ownTint);
+                bool preview=best!=null&&best.Visible;
+                slot.Type.text=CardTypeLabel(card);slot.Type.color=ownTint??Gold;slot.Name.color=ownTint??Gold;
+                slot.Outline.enabled=false;slot.Outline.effectDistance=Vector2.one*2;slot.Icon.rectTransform.localScale=Vector3.one;
+                slot.Combo.text=preview?(card.StartsChain?"연계 시작":"연계 카드")+(best.ChainLength>1?$" · <b>{best.ChainLength}연계</b>"+(best.ChainBonusPercent>0?$" +{best.ChainBonusPercent:0.#}%":""):"")+"\n"+StrengthPreview(card,best,false):"";
+                if(preview)slot.Combo.color=BattleChainFrame.TintFor(best.ChainLength,ownTint);
+                if(preview)slot.SetChain(best.ChainLength,card.StartsChain||best.ChainLength>1,ownTint);
+                else slot.SetChain(card.StartsChain?1:0,card.StartsChain,ownTint);
+                slot.Combo.fontSize=17;
+                slot.Accent.color=card.IsCommon?Gold:Hex(state.Heroes[card.Hero].ColorHex);
                 slot.Icon.color=slot.Accent.color;
             }
         }

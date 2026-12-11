@@ -64,7 +64,7 @@ namespace ProjectLC.Battle
 
         void Update()
         {
-            if (Amount == 0 && gauge != null && !lossBar.IsDraining) gauge.SetActive(false);
+            if (Amount == 0 && gauge != null && gauge.activeSelf && !lossBar.IsDraining) gauge.SetActive(false);
         }
         public void Clear()
         {

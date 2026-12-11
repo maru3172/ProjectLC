@@ -42,7 +42,15 @@ namespace ProjectLC.Battle
         }
         public void Pulse() { burst = 1; SetVerticesDirty(); }
         protected override void OnDisable(){burst=0;base.OnDisable();}
-        void Update() { burst = Mathf.MoveTowards(burst, 0, Time.unscaledDeltaTime * 3); SetVerticesDirty(); }
+        // LateUpdate runs after the hand coroutine re-enables its canvas, so a frame that becomes visible
+        // is rebuilt in the same frame. Hidden frames (disabled canvas or zero alpha) skip the mesh rebuild.
+        void LateUpdate()
+        {
+            burst = Mathf.MoveTowards(burst, 0, Time.unscaledDeltaTime * 3);
+            var host = canvas;
+            if (host == null || !host.isActiveAndEnabled || canvasRenderer.GetInheritedAlpha() <= 0) return;
+            SetVerticesDirty();
+        }
         protected override void OnPopulateMesh(UnityEngine.UI.VertexHelper mesh)
         {
             mesh.Clear();var r=rectTransform.rect;
