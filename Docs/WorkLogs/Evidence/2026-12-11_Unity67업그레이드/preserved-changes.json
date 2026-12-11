@@ -1,0 +1,14 @@
+[
+  {
+    "Path": "ProjectSettings/Packages/com.unity.learn.iet-framework/Settings.json",
+    "MatchesBefore": true
+  },
+  {
+    "Path": "ProjectSettings/VersionControlSettings.asset",
+    "MatchesBefore": true
+  },
+  {
+    "Path": "Assets/UI/Battle/Fonts/BattleKoreanSDF.asset",
+    "MatchesBefore": true
+  }
+]

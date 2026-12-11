@@ -1,0 +1,25 @@
+{
+  "Checked": 131,
+  "Changed": [
+    {
+      "Path": "Assets/Editor/BattleScreenBuilder.cs",
+      "State": "Changed"
+    },
+    {
+      "Path": "Assets/Scripts/Battle/BattlePassives.cs",
+      "State": "Changed"
+    },
+    {
+      "Path": "Assets/Scripts/Battle/BattleSetup.cs",
+      "State": "Changed"
+    },
+    {
+      "Path": "Assets/Scripts/Battle/BattleState.cs",
+      "State": "Changed"
+    },
+    {
+      "Path": "Assets/TextMesh Pro/Fonts/LiberationSans.ttf.meta",
+      "State": "Changed"
+    }
+  ]
+}

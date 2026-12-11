@@ -1,0 +1,5 @@
+System.NullReferenceException: Object reference not set to an instance of an object
+  at ProjectLC.Preparation.PartySetupScreen.StartBattle () [0x00000] in C:\Users\maru3\ProjectLC\Assets\UI\Preparation\PartySetupScreen.cs:198 
+  at Unity67FeelReview.Prepare () [0x00043] in C:\Users\maru3\ProjectLC\AgentScripts\Unity67FeelReview.cs:33 
+  at Unity67FeelReview.Run (System.String phase, System.Boolean verify) [0x000b3] in C:\Users\maru3\ProjectLC\AgentScripts\Unity67FeelReview.cs:172 
+  at Unity67FeelReview.Review (System.String phase, System.Boolean verify) [0x000af] in C:\Users\maru3\ProjectLC\AgentScripts\Unity67FeelReview.cs:157 

@@ -1,0 +1,7 @@
+{"fullName":"ProjectLC.Battle.Tests.BattleVictoryTests.AnAlreadyUsedCardIsNotRolledBackWhenCombatEnds","status":"Passed","duration":0.0516669,"message":null,"stackTrace":null}
+{"fullName":"ProjectLC.Battle.Tests.BattleVictoryTests.CounterVictoryStopsRemainingTargetsOfAnEnemyAreaAttack","status":"Passed","duration":0.0044607,"message":null,"stackTrace":null}
+{"fullName":"ProjectLC.Battle.Tests.BattleVictoryTests.FinalEncounterFinishesWithoutPostVictoryEffects","status":"Passed","duration":0.0015792,"message":null,"stackTrace":null}
+{"fullName":"ProjectLC.Battle.Tests.BattleVictoryTests.KillingOneEnemyStillGrantsShieldWhenAnotherSurvives","status":"Passed","duration":0.001294,"message":null,"stackTrace":null}
+{"fullName":"ProjectLC.Battle.Tests.BattleVictoryTests.NonlethalPreparedStrikeKeepsItsSingleShieldEffect","status":"Passed","duration":0.0030081,"message":null,"stackTrace":null}
+{"fullName":"ProjectLC.Battle.Tests.BattleVictoryTests.PrecisionDamageStillParticipatesInTheKillingStrike","status":"Passed","duration":0.0020781,"message":null,"stackTrace":null}
+{"fullName":"ProjectLC.Battle.Tests.BattleVictoryTests.WinningPreparedCleaveDoesNotGrantOrAnnouncePostHitShield","status":"Passed","duration":0.0011407,"message":null,"stackTrace":null}

@@ -1,0 +1,104 @@
+[
+  {
+    "Package": "com.unity.2d.animation",
+    "Before": "16.0.1",
+    "After": "17.0.4",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.2d.aseprite",
+    "Before": "6.0.0",
+    "After": "7.0.2",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.2d.psdimporter",
+    "Before": "15.0.1",
+    "After": "16.0.3",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.2d.spriteshape",
+    "Before": "16.0.0",
+    "After": "17.0.2",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.2d.tilemap.extras",
+    "Before": "9.0.1",
+    "After": "10.0.2",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.2d.tooling",
+    "Before": "4.0.1",
+    "After": "5.0.2",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.collab-proxy",
+    "Before": "2.14.0",
+    "After": "2.15.0",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.ide.visualstudio",
+    "Before": "2.0.26",
+    "After": "2.0.29",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.inputsystem",
+    "Before": "1.20.1",
+    "After": "6.7.0",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.learn.iet-framework",
+    "Before": "6.0.7",
+    "After": "6.0.8",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.render-pipelines.universal",
+    "Before": "17.6.0",
+    "After": "17.7.0",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.test-framework",
+    "Before": "1.8.0",
+    "After": "1.9.0",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.timeline",
+    "Before": "6.6.0",
+    "After": "6.7.0",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.ugui",
+    "Before": "2.6.0",
+    "After": "2.7.0",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.modules.localizationruntime",
+    "Before": null,
+    "After": "1.0.0",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.modules.smartstrings",
+    "Before": null,
+    "After": "1.0.0",
+    "Source": "Unity automatic upgrade"
+  },
+  {
+    "Package": "com.unity.modules.spritemask",
+    "Before": null,
+    "After": "1.0.0",
+    "Source": "Unity automatic upgrade"
+  }
+]

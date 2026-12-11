@@ -1,0 +1,19 @@
+{
+  "Status": "completed",
+  "Result": "Succeeded",
+  "Platform": "StandaloneWindows64",
+  "TotalSizeBytes": 238508359,
+  "BuildTimeMs": 385098,
+  "TotalWarnings": 210,
+  "TotalErrors": 0,
+  "WarningOrigins": [
+    {
+      "Origin": "com.unity.ai.inference",
+      "Count": 210,
+      "Examples": [
+        "Shader warning in 'Hidden/Sentis/Pad': integer modulus may be much slower, try using uints if possible. at Packages/com.unity.ai.inference/Runtime/Core/Resources/Sentis/PixelShaders/Pad.shader(55) (on dx11)",
+        "Shader warning in 'Hidden/Sentis/Pad': integer modulus may be much slower, try using uints if possible. at Packages/com.unity.ai.inference/Runtime/Core/Resources/Sentis/PixelShaders/Pad.shader(55) (on dx12)"
+      ]
+    }
+  ]
+}
