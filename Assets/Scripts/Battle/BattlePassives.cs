@@ -13,6 +13,8 @@ namespace ProjectLC.Battle
         {Id=id;Name=name;Description=string.Format(description,amount);Amount=amount;OncePerTurn=oncePerTurn;}
     }
 
+    // Preserve the existing static data across Play Mode sessions without domain reload.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class BattlePassives
     {
         // First balance draft: all character-specific values and player-facing rules live here.

@@ -13,6 +13,8 @@ using ProjectLC.Battle;
 
 namespace ProjectLC.Editor
 {
+    // Preserve the existing static data across Play Mode sessions without domain reload.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class BattleScreenBuilder
     {
         const string ScenePath="Assets/Scenes/SampleScene.unity";

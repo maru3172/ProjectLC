@@ -76,6 +76,8 @@ namespace ProjectLC.Battle
             foreach(var item in decks)copy.decks.Add(item.Key,new List<string>(item.Value));return copy;
         }
     }
+    // Preserve the existing static data across Play Mode sessions without domain reload.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class BattleSetup
     {
         public const string PreparationScene="PartySetup",BattleScene="SampleScene";

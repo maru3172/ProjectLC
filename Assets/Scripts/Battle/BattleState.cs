@@ -51,6 +51,8 @@ namespace ProjectLC.Battle
     }
 
     // Battle rules, independent of rendering and Unity object lifetime.
+    // Preserve the existing static data across Play Mode sessions without domain reload.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public sealed class BattleState
     {
         public const int DeckSize = 10;
