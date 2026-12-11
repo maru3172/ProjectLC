@@ -1,0 +1,19 @@
+{
+    "Phase": "before-2",
+    "Unity": "6000.7.0f1",
+    "Time": "2026-12-12 00:20:00",
+    "Markers": [
+        "PlayerLoop",
+        "PostLateUpdate.PlayerUpdateCanvases",
+        "Canvas.BuildBatch",
+        "Update.ScriptRunBehaviourUpdate",
+        "Update.ScriptRunDelayedDynamicFrameRate",
+        "PostLateUpdate.UpdateAudio",
+        "UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera",
+        "Canvas.RenderOverlays",
+        "Gfx.WaitForPresentOnGfxThread",
+        "FontEngine.TryAddGlyphsToTexture",
+        "GC.Collect",
+        "GC Allocated In Frame"
+    ]
+}

@@ -1,0 +1,19 @@
+{
+    "Phase": "framepacing-1",
+    "Pacing": "project-default",
+    "Time": "2026-12-12 00:40:11",
+    "TargetFrameRate": 165,
+    "Frames": 4512,
+    "Over16ms": 2,
+    "Over2xMedian": 21,
+    "GcCollections": 4,
+    "FrameMedianMs": 2.328,
+    "FrameP99Ms": 3.72,
+    "FrameMaxMs": 41.95,
+    "PlayerLoopMaxMs": 22.42,
+    "GcMaxMs": 12.248,
+    "GcTotalMs": 30.442,
+    "AllocPerFrame": 10675.0,
+    "AllocPerSecond": 1731605.0,
+    "Seconds": 27.82
+}

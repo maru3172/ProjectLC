@@ -1,0 +1,20 @@
+{
+    "Phase": "framepacing-4",
+    "Pacing": "project-default",
+    "Time": "2026-12-12 00:43:31",
+    "TargetFrameRate": 165,
+    "Frames": 3539,
+    "Over16ms": 124,
+    "Over2xMedian": 153,
+    "GcCollections": 4,
+    "FrameMedianMs": 2.29,
+    "FrameP99Ms": 58.102,
+    "FrameMaxMs": 119.884,
+    "PlayerLoopMaxMs": 120.959,
+    "GcMaxMs": 11.167,
+    "GcTotalMs": 27.216,
+    "AllocPerFrame": 10899.0,
+    "AllocPerSecond": 1357526.0,
+    "Seconds": 28.41,
+    "SlowFrames": "#419 frame=119.88 loop=3.62 gc=0 wait=0.66 alloc=11073 || #1270 frame=103.26 loop=3.09 gc=0 wait=0 alloc=13598 || #1591 frame=87.78 loop=44.85 gc=0 wait=0 alloc=16545"
+}

@@ -1,0 +1,19 @@
+{
+    "Phase": "pacing-3",
+    "Pacing": "capped",
+    "Time": "2026-12-12 00:36:51",
+    "TargetFrameRate": 165,
+    "Frames": 4494,
+    "Over16ms": 0,
+    "Over2xMedian": 17,
+    "GcCollections": 4,
+    "FrameMedianMs": 2.362,
+    "FrameP99Ms": 3.89,
+    "FrameMaxMs": 8.439,
+    "PlayerLoopMaxMs": 22.35,
+    "GcMaxMs": 12.437,
+    "GcTotalMs": 28.082,
+    "AllocPerFrame": 10599.0,
+    "AllocPerSecond": 1719029.0,
+    "Seconds": 27.71
+}

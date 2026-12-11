@@ -1,0 +1,13 @@
+{
+    "Phase": "before-1",
+    "Unity": "6000.7.0f1",
+    "Time": "2026-12-12 00:07:29",
+    "Markers": [
+        "PlayerLoop",
+        "PostLateUpdate.PlayerUpdateCanvases",
+        "Canvas.SendWillRenderCanvases",
+        "Canvas.BuildBatch",
+        "Update.ScriptRunBehaviourUpdate",
+        "GC Allocated In Frame"
+    ]
+}

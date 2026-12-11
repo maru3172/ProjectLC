@@ -1,0 +1,19 @@
+{
+    "Phase": "pacing-3",
+    "Pacing": "editor-default",
+    "Time": "2026-12-12 00:36:10",
+    "TargetFrameRate": -1,
+    "Frames": 5951,
+    "Over16ms": 3,
+    "Over2xMedian": 41,
+    "GcCollections": 6,
+    "FrameMedianMs": 2.221,
+    "FrameP99Ms": 3.876,
+    "FrameMaxMs": 21.872,
+    "PlayerLoopMaxMs": 21.873,
+    "GcMaxMs": 10.912,
+    "GcTotalMs": 41.273,
+    "AllocPerFrame": 10330.0,
+    "AllocPerSecond": 2220913.0,
+    "Seconds": 27.68
+}

@@ -1,0 +1,20 @@
+{
+    "Phase": "final-3",
+    "Pacing": "uncapped(pre-change)",
+    "Time": "2026-12-12 00:57:59",
+    "TargetFrameRate": 165,
+    "Frames": 3843,
+    "Over16ms": 23,
+    "Over2xMedian": 166,
+    "GcCollections": 2,
+    "FrameMedianMs": 2.998,
+    "FrameP99Ms": 10.39,
+    "FrameMaxMs": 133.423,
+    "PlayerLoopMaxMs": 133.425,
+    "GcMaxMs": 21.41,
+    "GcTotalMs": 24.814,
+    "AllocPerFrame": 10598.0,
+    "AllocPerSecond": 1451212.0,
+    "Seconds": 28.06,
+    "SlowFrames": "#920 frame=133.42 loop=3.3 gc=0 wait=0 alloc=11217 || #953 frame=93.46 loop=2.8 gc=0 wait=0 alloc=8657 || #909 frame=93.37 loop=3.79 gc=0 wait=0 alloc=11249"
+}
