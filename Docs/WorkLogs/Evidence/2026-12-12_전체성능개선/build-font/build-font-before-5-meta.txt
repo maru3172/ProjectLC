@@ -1,0 +1,7 @@
+note=ok
+unity=6000.7.0f1
+refresh=165
+vsync=1
+targetFps=-1
+addRecorderValid=True
+screen=1600x900
