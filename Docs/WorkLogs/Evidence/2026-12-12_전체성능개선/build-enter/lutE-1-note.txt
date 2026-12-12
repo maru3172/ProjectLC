@@ -1,0 +1,1 @@
+prep:light=False falloff=False | afterLoad:light=False falloff=False

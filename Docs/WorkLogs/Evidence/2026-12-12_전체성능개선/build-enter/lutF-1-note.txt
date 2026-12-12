@@ -1,0 +1,1 @@
+prewarm light=31.6ms falloff=76.5ms; prep:light=True falloff=True | afterLoad:light=True falloff=True

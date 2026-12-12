@@ -1,0 +1,60 @@
+result: frames 0..393 (394)
+        
+        === frame 17 (offset 17) 142.15 ms ===
+        PlayerLoop  total=142.12 self=0.07 calls=1 gc=1147.9KB
+          EarlyUpdate.UpdatePreloading  total=102.71 self=0.00 calls=1 gc=877.4KB
+            Loading.UpdatePreloading  total=102.71 self=0.00 calls=1 gc=877.4KB
+              UpdatePreloading  total=102.71 self=0.00 calls=1 gc=877.4KB
+                Application.Integrate Assets in Background  total=102.70 self=0.00 calls=1 gc=877.4KB
+                  Preload Single Step  total=102.70 self=0.05 calls=1 gc=877.4KB
+                    Application.LoadLevelAsync Integrate  total=102.43 self=0.74 calls=1 gc=877.4KB
+                      Loading.AwakeFromLoad  total=85.37 self=1.63 calls=1594 gc=859.9KB
+                        Assembly-CSharp.dll!ProjectLC.Battle::BattleScreen.OnEnable() [Invoke]  total=57.04 self=38.41 calls=1 gc=237.3KB
+                          Assembly-CSharp.dll!ProjectLC.Battle::BattleScreen.PlayTurnStart() [Coroutine: MoveNext] [Invoke]  total=12.45 self=11.71 calls=1 gc=47.7KB
+                          GameObject.AddComponent  total=2.16 self=1.14 calls=129 gc=66.7KB
+                          TransformHandle.SetParent  total=1.52 self=0.24 calls=38 gc=3.3KB
+                        Assembly-CSharp.dll!ProjectLC.Battle::BattleEffects.OnEnable() [Invoke]  total=22.36 self=17.34 calls=1 gc=374.1KB
+                          GameObject.AddComponent  total=3.31 self=0.67 calls=57 gc=86.9KB
+                      UnloadScene  total=13.64 self=0.04 calls=1 gc=17.4KB
+                        Destroy  total=11.76 self=1.02 calls=10 gc=17.1KB
+                          GameObject.Deactivate  total=9.95 self=0.00 calls=3 gc=17.1KB
+                            GameObject.ActivateAwakeRecursively  total=9.95 self=1.07 calls=3 gc=17.1KB
+                              Unity.InputSystem.dll!UnityEngine.InputSystem.UI::InputSystemUIInputModule.OnDisable() [Invoke]  total=3.19 self=2.24 calls=1 gc=2.6KB
+                      GC.Collect  total=2.60 self=2.60 calls=1
+          PostLateUpdate.FinishFrameRendering  total=23.20 self=0.04 calls=1 gc=10.1KB
+            UnityEngine.CoreModule.dll!UnityEngine.Rendering::RenderPipelineManager.DoRenderLoop_Internal() [Invoke]  total=23.11 self=0.02 calls=1 gc=10.1KB
+              Inl_UniversalRenderTotal  total=23.09 self=0.85 calls=1 gc=10.1KB
+                Inl_RenderCameraStack  total=22.23 self=1.93 calls=1 gc=9.9KB
+                  Inl_UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera  total=18.69 self=2.82 calls=1 gc=7.9KB
+                    Inl_ExecuteRenderGraph  total=8.68 self=0.08 calls=1 gc=1.9KB
+                      Inl_Light2D Pass  total=2.96 self=2.96 calls=1 gc=0.0KB
+                      Inl_NRPRGComp_ExecuteDestroyResources  total=2.60 self=2.60 calls=9 gc=0.7KB
+                      Inl_NRPRGComp_ExecuteInitializeResources  total=2.23 self=2.23 calls=9 gc=1.2KB
+                    Inl_RecordRenderGraph  total=6.25 self=0.04 calls=1 gc=5.6KB
+                      Inl_On Record Render Graph  total=6.21 self=6.19 calls=1 gc=5.6KB
+          PostLateUpdate.PlayerUpdateCanvases  total=13.99 self=0.00 calls=1 gc=259.0KB
+            UIEvents.WillRenderCanvases  total=13.97 self=0.00 calls=1 gc=259.0KB
+              UGUI.Rendering.UpdateBatches  total=13.97 self=0.00 calls=1 gc=259.0KB
+                UnityEngine.UIModule.dll!UnityEngine::Canvas.SendWillRenderCanvases() [Invoke]  total=13.66 self=0.03 calls=1 gc=259.0KB
+                  Render  total=13.62 self=0.01 calls=1 gc=259.0KB
+                    CanvasUpdate.PreRender  total=13.60 self=1.02 calls=1 gc=259.0KB
+                      TMP Parse Text  total=9.39 self=0.49 calls=64 gc=246.9KB
+                        TMP.SetArraySizes  total=8.86 self=8.81 calls=64 gc=212.2KB
+                      TMP.GenerateText  total=1.79 self=0.18 calls=64 gc=2.1KB
+        
+        === frame 18 (offset 18) 15.38 ms ===
+        PlayerLoop  total=15.34 self=0.09 calls=1 gc=0.1KB
+          TimeUpdate.WaitForLastPresentationAndUpdateTime  total=7.25 self=0.01 calls=1
+            WaitForTargetFPS  total=7.25 self=0.20 calls=1
+              DXGI.WaitOnSwapChain  total=7.05 self=7.05 calls=1
+          EarlyUpdate.UpdatePreloading  total=5.57 self=0.00 calls=1
+            Loading.UpdatePreloading  total=5.57 self=0.00 calls=1
+              UpdatePreloading  total=5.57 self=0.00 calls=1
+                Application.Integrate Assets in Background  total=5.57 self=0.00 calls=1
+                  Preload Single Step  total=5.57 self=0.01 calls=1
+                    GarbageCollectAssetsProfile  total=5.56 self=0.19 calls=1
+                      GC.MarkDependencies  total=4.69 self=4.69 calls=1
+diagnostics: []
+compileMs: 844
+executeMs: 677
+assemblyName: PipelineRunScript_ProfDump_4403aa3b404a44cda5fbc6799698142d

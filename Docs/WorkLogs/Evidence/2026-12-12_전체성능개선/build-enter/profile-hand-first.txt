@@ -1,0 +1,38 @@
+result: frames 0..35 (36)
+        
+        === frame 5 (offset 5) 31.05 ms ===
+        PlayerLoop  total=31.01 self=0.07 calls=1 gc=181.6KB
+          PreLateUpdate.ScriptRunBehaviourLateUpdate  total=19.80 self=0.00 calls=1 gc=32.8KB
+            LateBehaviourUpdate  total=19.79 self=0.09 calls=1 gc=32.8KB
+              UnityEngine.UI.dll!UnityEngine.UI::ScrollRect.LateUpdate() [Invoke]  total=19.69 self=2.33 calls=1 gc=32.7KB
+                Layout  total=8.91 self=0.32 calls=1 gc=1.1KB
+                  CanvasUpdate.Layout  total=5.60 self=5.60 calls=1 gc=1.0KB
+                  CanvasUpdate.PostLayout  total=1.93 self=1.93 calls=1
+                Render  total=8.45 self=0.00 calls=1 gc=31.6KB
+                  ClipperRegistry.Cull  total=5.88 self=5.88 calls=1 gc=0.3KB
+                  CanvasUpdate.PreRender  total=2.56 self=0.48 calls=1 gc=31.3KB
+                    TMP.GenerateText  total=1.69 self=0.03 calls=26
+                      TMP GenerateText - Phase III  total=1.56 self=1.56 calls=6
+          Update.ScriptRunDelayedDynamicFrameRate  total=7.71 self=0.00 calls=1 gc=148.7KB
+            CoroutinesDelayedCalls  total=7.71 self=0.01 calls=1 gc=148.7KB
+              Assembly-CSharp.dll!::FontFirstShowProbe.Start() [Coroutine: MoveNext] [Invoke]  total=7.70 self=0.93 calls=1 gc=148.7KB
+                GameObject.Activate  total=5.48 self=0.00 calls=1 gc=115.8KB
+                  GameObject.ActivateAwakeRecursively  total=5.48 self=0.54 calls=1 gc=115.8KB
+                    UnityEngine.UI.dll!UnityEngine.UI::RectMask2D.OnEnable() [Invoke]  total=2.94 self=2.93 calls=1 gc=5.8KB
+                Assembly-CSharp.dll!ProjectLC.Battle::BattleScreen.MoveHand() [Coroutine: MoveNext] [Invoke]  total=1.18 self=0.88 calls=1 gc=7.4KB
+          PostLateUpdate.FinishFrameRendering  total=2.07 self=0.04 calls=1 gc=0.0KB
+            UnityEngine.CoreModule.dll!UnityEngine.Rendering::RenderPipelineManager.DoRenderLoop_Internal() [Invoke]  total=2.00 self=0.02 calls=1 gc=0.0KB
+              Inl_UniversalRenderTotal  total=1.99 self=0.03 calls=1 gc=0.0KB
+                Inl_RenderCameraStack  total=1.95 self=0.04 calls=1 gc=0.0KB
+                  Inl_ScriptableRenderContext.Submit  total=1.40 self=0.02 calls=1
+                    UniversalRenderPipeline.RenderSingleCameraInternal: Main Camera  total=1.38 self=0.01 calls=1
+                      ExecuteRenderGraph  total=1.38 self=0.04 calls=1
+                        UIEvents.CanvasManagerRenderOverlays  total=1.30 self=0.00 calls=1
+                          UI.RenderOverlays  total=1.29 self=0.02 calls=1
+                            Canvas.RenderOverlays  total=1.28 self=0.03 calls=3
+                              Canvas.RenderOverlays  total=1.17 self=0.01 calls=1
+                                Material.SetPassFast  total=1.16 self=0.04 calls=3
+diagnostics: []
+compileMs: 2727
+executeMs: 58
+assemblyName: PipelineRunScript_ProfDump_2c31566c5ebe4c7f8b8b8b977c0ede52
