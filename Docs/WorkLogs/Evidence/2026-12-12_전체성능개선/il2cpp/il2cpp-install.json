@@ -1,0 +1,19 @@
+{
+  "success": true,
+  "command": "install-modules",
+  "data": {
+    "completedUids": [
+      "windows-il2cpp"
+    ],
+    "items": [
+      {
+        "uid": "windows-il2cpp",
+        "name": "Windows Build Support (IL2CPP)",
+        "kind": "module",
+        "status": "installed"
+      }
+    ]
+  },
+  "errors": [],
+  "warnings": []
+}

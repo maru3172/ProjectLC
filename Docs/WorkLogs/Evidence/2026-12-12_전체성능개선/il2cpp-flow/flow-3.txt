@@ -1,0 +1,22 @@
+unity=6000.7.0f1 backend=WindowsPlayer il2cpp=True
+prep LUT: gettersFound=True type=True falloffCreated=True
+shot 01-prep t=3.1
+shot 02-battle t=5.4
+shot 02b-hand t=5.7
+turn 1 phase=Player took=10.5 presenting=False
+turn 2 phase=Player took=8.4 presenting=False
+turn 3 phase=Player took=12.6 presenting=False
+turn 4 phase=Player took=12.6 presenting=False
+turn 5 phase=Player took=12.2 presenting=False
+turn 6 phase=Player took=12.2 presenting=False
+turn 7 phase=Player took=8.5 presenting=False
+turn 8 phase=Player took=10.7 presenting=False
+turn 9 phase=Player took=13.7 presenting=False
+turn 10 phase=Player took=12.0 presenting=False
+turn 11 phase=Victory took=9.4 presenting=False
+end=Victory turns=11 round=
+shot 04-end t=129.0
+shot 05-prep-again t=129.3
+shot 06-battle-again t=131.8
+final LUT: gettersFound=True type=True falloffCreated=True
+errors=0 exceptions=0

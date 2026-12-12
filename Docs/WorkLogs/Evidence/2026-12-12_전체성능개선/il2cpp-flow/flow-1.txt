@@ -1,0 +1,11 @@
+unity=6000.7.0f1 backend=WindowsPlayer il2cpp=True
+prep LUT: gettersFound=True type=True falloffCreated=True
+shot 01-prep
+shot 02-battle
+shot 02b-hand
+end=Victory turns=12 round=
+shot 04-end
+shot 05-prep-again
+shot 06-battle-again
+final LUT: gettersFound=True type=True falloffCreated=True
+errors=0 exceptions=0
